@@ -1,0 +1,76 @@
+[
+  {
+    "component": "main",
+    "rule": {
+      "kind": "network",
+      "access": "outbound",
+      "target": "203.0.113.8",
+      "protocol": "tcp",
+      "port": 443
+    },
+    "source": "fixture",
+    "count": 14
+  },
+  {
+    "component": "main",
+    "rule": {
+      "kind": "file",
+      "access": "read",
+      "target": "C:\\Program Files\\Atlas\\settings.json"
+    },
+    "source": "fixture",
+    "count": 9
+  },
+  {
+    "component": "indexer",
+    "rule": {
+      "kind": "file",
+      "access": "write",
+      "target": "C:\\ProgramData\\Atlas\\Cache.db"
+    },
+    "source": "fixture",
+    "count": 6
+  },
+  {
+    "component": "updater",
+    "rule": {
+      "kind": "ipc",
+      "access": "broker",
+      "target": "Atlas.InstallUpdate"
+    },
+    "source": "fixture",
+    "count": 3
+  },
+  {
+    "component": "main",
+    "rule": {
+      "kind": "network",
+      "access": "outbound",
+      "target": "192.0.2.20",
+      "protocol": "tcp",
+      "port": 443
+    },
+    "source": "fixture",
+    "count": 12
+  },
+  {
+    "component": "main",
+    "rule": {
+      "kind": "process",
+      "access": "start",
+      "target": "C:\\Program Files\\Atlas\\AtlasExport.exe"
+    },
+    "source": "fixture",
+    "count": 2
+  },
+  {
+    "component": "indexer",
+    "rule": {
+      "kind": "ipc",
+      "access": "pipe",
+      "target": "Atlas.Indexer"
+    },
+    "source": "fixture",
+    "count": 18
+  }
+]

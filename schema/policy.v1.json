@@ -1,0 +1,314 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sillguard application policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "revision",
+    "mode",
+    "components"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,47}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "mode": {
+      "enum": [
+        "audit",
+        "enforce"
+      ]
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/component"
+      },
+      "contains": {
+        "properties": {
+          "kind": {
+            "const": "app"
+          }
+        }
+      },
+      "minContains": 1,
+      "maxContains": 1
+    }
+  },
+  "$defs": {
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "image",
+        "sha256",
+        "version",
+        "children",
+        "privileges",
+        "rules"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,47}$"
+        },
+        "kind": {
+          "enum": [
+            "app",
+            "service"
+          ]
+        },
+        "image": {
+          "type": "string",
+          "pattern": "^[A-Za-z]:\\\\.*\\.[eE][xX][eE]$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[A-Fa-f0-9]{64}$"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "children": {
+          "enum": [
+            "deny",
+            "inherit"
+          ]
+        },
+        "privileges": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "pattern": "^Se[A-Za-z]+Privilege$"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rule"
+          },
+          "maxItems": 1024,
+          "uniqueItems": true
+        },
+        "serviceName": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "service"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "serviceName"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "serviceName"
+          ]
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "access",
+        "target"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "file",
+            "registry",
+            "process",
+            "network",
+            "ipc"
+          ]
+        },
+        "access": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "pattern": "^[^*?\\u0000-\\u001f]+$"
+        },
+        "protocol": {
+          "enum": [
+            "tcp",
+            "udp"
+          ]
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "expiresUtc": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "file"
+            },
+            "access": {
+              "enum": [
+                "read",
+                "write",
+                "execute"
+              ]
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "port"
+                ]
+              },
+              {
+                "required": [
+                  "protocol"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "network"
+            },
+            "access": {
+              "enum": [
+                "outbound",
+                "inbound"
+              ]
+            }
+          },
+          "required": [
+            "protocol",
+            "port"
+          ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "registry"
+            },
+            "access": {
+              "enum": [
+                "read",
+                "write"
+              ]
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "port"
+                ]
+              },
+              {
+                "required": [
+                  "protocol"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "ipc"
+            },
+            "access": {
+              "enum": [
+                "pipe",
+                "broker",
+                "rpc",
+                "com"
+              ]
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "port"
+                ]
+              },
+              {
+                "required": [
+                  "protocol"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "process"
+            },
+            "access": {
+              "enum": [
+                "start"
+              ]
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "port"
+                ]
+              },
+              {
+                "required": [
+                  "protocol"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

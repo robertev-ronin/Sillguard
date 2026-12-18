@@ -1,0 +1,51 @@
+{
+  "processes": [
+    {
+      "name": "Atlas",
+      "image": "C:\\Program Files\\Atlas\\Atlas.exe",
+      "pid": 4820,
+      "services": [],
+      "peers": [
+        {
+          "address": "192.0.2.20",
+          "port": 443
+        }
+      ]
+    },
+    {
+      "name": "AtlasIndexer",
+      "image": "C:\\Program Files\\Atlas\\AtlasIndexer.exe",
+      "pid": 9752,
+      "services": [
+        {
+          "name": "AtlasIndexer",
+          "displayName": "Atlas indexer",
+          "account": "LocalService",
+          "shared": false
+        }
+      ],
+      "peers": []
+    },
+    {
+      "name": "AtlasUpdater",
+      "image": "C:\\Program Files\\Atlas\\AtlasUpdater.exe",
+      "pid": 3448,
+      "services": [
+        {
+          "name": "AtlasUpdater",
+          "displayName": "Atlas updater",
+          "account": "LocalService",
+          "shared": false
+        }
+      ],
+      "peers": [
+        {
+          "address": "198.51.100.42",
+          "port": 443
+        }
+      ]
+    }
+  ],
+  "warnings": [],
+  "stopped": []
+}

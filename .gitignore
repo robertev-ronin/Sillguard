@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+artifacts/
+local/
+node_modules/
+*.user
+*.log
+*.csv
+*.ndjson
+!samples/*.ndjson
+*.zip

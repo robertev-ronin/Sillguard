@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "id": "atlas",
+  "name": "Atlas Desktop",
+  "revision": 3,
+  "mode": "audit",
+  "components": [
+    {
+      "id": "main",
+      "kind": "app",
+      "image": "C:\\Program Files\\Atlas\\Atlas.exe",
+      "sha256": "C7B34EF1C7B34EF1C7B34EF1C7B34EF1C7B34EF1C7B34EF1C7B34EF1C7B34EF1",
+      "version": "4.8.2",
+      "children": "deny",
+      "privileges": [],
+      "rules": [
+        {
+          "kind": "file",
+          "access": "read",
+          "target": "C:\\Program Files\\Atlas\\settings.json"
+        },
+        {
+          "kind": "file",
+          "access": "write",
+          "target": "work:report.txt"
+        },
+        {
+          "kind": "network",
+          "access": "outbound",
+          "target": "192.0.2.20",
+          "protocol": "tcp",
+          "port": 443
+        },
+        {
+          "kind": "ipc",
+          "access": "pipe",
+          "target": "Atlas.Indexer"
+        },
+        {
+          "kind": "registry",
+          "access": "read",
+          "target": "HKCU\\Software\\Atlas\\Locale"
+        }
+      ]
+    },
+    {
+      "id": "indexer",
+      "kind": "service",
+      "image": "C:\\Program Files\\Atlas\\AtlasIndexer.exe",
+      "sha256": "B227F843B227F843B227F843B227F843B227F843B227F843B227F843B227F843",
+      "version": "4.8.2",
+      "children": "deny",
+      "privileges": [],
+      "serviceName": "AtlasIndexer",
+      "rules": [
+        {
+          "kind": "file",
+          "access": "read",
+          "target": "C:\\ProgramData\\Atlas\\Index.db"
+        },
+        {
+          "kind": "ipc",
+          "access": "pipe",
+          "target": "Atlas.Indexer"
+        }
+      ]
+    },
+    {
+      "id": "updater",
+      "kind": "service",
+      "image": "C:\\Program Files\\Atlas\\AtlasUpdater.exe",
+      "sha256": "A5CA96F0A5CA96F0A5CA96F0A5CA96F0A5CA96F0A5CA96F0A5CA96F0A5CA96F0",
+      "version": "4.8.2",
+      "children": "deny",
+      "privileges": [],
+      "serviceName": "AtlasUpdater",
+      "rules": [
+        {
+          "kind": "network",
+          "access": "outbound",
+          "protocol": "tcp",
+          "port": 443,
+          "target": "198.51.100.42"
+        }
+      ]
+    }
+  ]
+}
