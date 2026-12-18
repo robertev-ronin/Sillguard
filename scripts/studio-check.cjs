@@ -89,6 +89,29 @@ let browser;
   await click('[data-action="scope"]');
   await shot("scope");
   await click("#cancel");
+  await click('[data-action="launch"]');
+  await page.fill("textarea[name=blocked]", "S-1-5-21-100-200-300-1010");
+  await page.fill("input[name=runner]", "S-1-5-21-100-200-300-1010");
+  await click("#submit");
+  await page.waitForSelector("#formError:not(:empty)");
+  await page.fill("input[name=runner]", "S-1-5-21-100-200-300-1011");
+  await click("#submit");
+  await page.waitForSelector("dialog", { state: "hidden" });
+  await click('[data-action="launch"]');
+  assert.equal(
+    await page.inputValue("input[name=runner]"),
+    "S-1-5-21-100-200-300-1011",
+  );
+  await shot("launches");
+  await page.fill("textarea[name=blocked]", "");
+  await page.fill("input[name=runner]", "");
+  await click("#submit");
+  await page.waitForSelector("dialog", { state: "hidden" });
+  await click('[data-component="1"]');
+  await click('[data-action="scope"]');
+  assert.equal(await page.inputValue("select[name=runAs]"), "original");
+  await click("#cancel");
+  await click('[data-component="0"]');
   await click('[data-tab="4"]');
   await shot("blocks");
   await click('[data-action="inspect-0"]');
@@ -154,8 +177,8 @@ let browser;
       .rules.length,
     3,
   );
-  // The intentional wildcard submission returns one HTTP 400.
-  assert.equal(errors.filter((e) => e.includes("400 (Bad Request)")).length, 1);
+  // The invalid runner and the wildcard rule each return HTTP 400.
+  assert.equal(errors.filter((e) => e.includes("400 (Bad Request)")).length, 2);
   assert.deepEqual(
     errors.filter((e) => !e.includes("400 (Bad Request)")),
     [],
@@ -191,7 +214,7 @@ let browser;
   fs.writeFileSync("src/wwwroot/mark.ico", Buffer.concat([ico, ...frames]));
   fs.writeFileSync("docs/mark.png", frames.at(-1));
   console.log(
-    "PASS Studio session checks, policy editing, evidence review, responsive themes and export. Seven screenshots saved.",
+    "PASS Studio session checks, policy editing, evidence review, responsive themes and export. Eight screenshots saved.",
   );
 })()
   .catch((e) => {

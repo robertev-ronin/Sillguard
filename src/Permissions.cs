@@ -84,6 +84,29 @@ internal static class Permissions
         return changes.ToArray();
     }
 
+    // A parent entry alone is insufficient when an installer uses a protected
+    // DACL, an explicit allow or a moved file. Check the current objects too.
+    public static void VerifyEntryPoints(Policy p)
+    {
+        if (p.Mode != "enforce" || p.DenyExecuteFor is not { Length: > 0 } blocked) return;
+        foreach (var image in DesktopLaunch.Entries(p))
+        {
+            using var handle = Paths.Open(image, false);
+            var descriptor = new RawSecurityDescriptor(Convert.FromBase64String(Read(handle)), 0);
+            var pending = blocked.ToHashSet(StringComparer.Ordinal);
+            foreach (GenericAce entry in descriptor.DiscretionaryAcl!)
+            {
+                if (entry.AceFlags.HasFlag(AceFlags.InheritOnly)) continue;
+                if (entry is not CommonAce ace || ace.IsCallback) break;
+                if ((ace.AccessMask & (0x20 | 0x10000000 | 0x20000000)) == 0) continue;
+                if (ace.AceQualifier == AceQualifier.AccessDenied) pending.Remove(ace.SecurityIdentifier.Value);
+                else if (ace.AceQualifier == AceQualifier.AccessAllowed) break;
+                if (pending.Count == 0) break;
+            }
+            if (pending.Count != 0) throw new InvalidDataException($"Direct execution denial is missing or preceded by an allowance on {image}. Review inheritance before proceeding.");
+        }
+    }
+
     public static void Verify(FolderChange[] folders)
     {
         foreach (var f in folders)

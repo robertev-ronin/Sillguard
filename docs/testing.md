@@ -17,7 +17,7 @@ Combine the options for the full suite. Set `SILLGUARD_PLAYWRIGHT` to a local Pl
 
 ## Verified on Windows x64 build 26300
 
-The full run passed **70 checks**, followed by synthetic WFP readback and browser tests. The development host used the .NET 10 runtime with an SDK 11 release candidate targeting .NET 10. Continuous integration uses the .NET 10 SDK for the default suite.
+The full run passed **99 checks**, followed by synthetic WFP readback and browser tests. The development host used the .NET 10 runtime with an SDK 11 release candidate targeting .NET 10. Continuous integration uses the .NET 10 SDK for the default suite.
 
 ### In-place updates and recovery
 
@@ -26,6 +26,12 @@ The full run passed **70 checks**, followed by synthetic WFP readback and browse
 3. [Tree](../tests/Tree.c) replaced the desktop executable. It copied a child into an approved data directory with execute rights and started it. The replacement, child and grandchild checked the same package SID and could not read a synthetic private file.
 4. Windows created a managed shortcut in a fresh directory. An optional execute denial blocked a direct start by the selected account. Disabling the policy restored the original ACLs and direct execution.
 5. A simulated deployment verification failure restored the earlier folder ACLs and left the revision number unchanged. An interrupted reversal blocked normal operations until the original adapter retried recovery. These checks used a test adapter. No service was modified.
+
+### Desktop launch tests
+
+A local test shortcut in a temporary directory was routed, modified externally and restored. The original bytes matched exactly. The open command started Note under its expected package SID. Disabled policies, unsupported links and missing listeners did not cause a normal fallback. A session-local signal reached the test receiver. A second listener could not take an existing endpoint.
+
+Moving an EXE with a protected DACL into the fixture directory was detected during status and open. A fresh copy inherited the expected denial. Windows event tests used synthetic records for wrong identity, unrelated process, successful access, read-only access, stale records and exact execute failures. The tests did not edit a real desktop or Start menu, change Windows auditing, use multiple user sessions or exercise a live Explorer prompt.
 
 ### Matched positive and negative controls
 
@@ -49,7 +55,7 @@ Windows accepted six synthetic service filters and six AppContainer filters in a
 
 Learning observed a fixture TCP connection. Windows block tests parsed synthetic XML covering inbound and outbound failures, audit success exclusion and unrelated paths. They did not read production event logs or configure auditing.
 
-Studio checks cover session credentials, origin checks, absent live routes in demo mode, responsive themes, editing a scope, inspecting Windows blocks, rejecting invalid rules, reviewing suggestions, editing service rules and exporting JSON. The seven screenshots show fictional data.
+Studio checks cover session credentials, origin checks, absent live routes in demo mode, responsive themes, editing a scope, inspecting Windows blocks, rejecting invalid rules, reviewing suggestions, editing service rules and exporting JSON. The eight screenshots show fictional data.
 
 ## Still to validate
 
@@ -58,6 +64,7 @@ Studio checks cover session credentials, origin checks, absent live routes in de
 | [Courier and service settings](../windows-lab/README.md) | Baseline, restricted SID, privileges, read and write behavior, stopped-service checks, rollback and reboot |
 | Persistent WFP | Allowed and denied IPv4 and IPv6 connections, other active policy, service token matching, filter removal, reboot and recovery |
 | Windows failure records | Known failed operations, expected audit categories, path resolution, missing records and filter correlation |
+| Guarded starts | Two standard accounts in the same interactive session, actual .lnk activation, runner exit, wrong session, failed audit delivery, Explorer prompt and cancellation |
 | Other entry points | Explorer, file associations, installers, brokers, scheduled tasks, explicit handles and separate Windows application control |
 | Compatibility | Standard users, GUI programs, protected descendants, existing ACL exceptions, writable ancestors, reparse points and other Windows builds |
 | Interrupted deployment | Power loss between each step, folder and service drift, pending journals and concurrent changes |

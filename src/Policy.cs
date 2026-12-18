@@ -7,15 +7,15 @@ using System.Text.RegularExpressions;
 
 namespace Sillguard;
 
-public record Policy(int Schema, string Id, string Name, int Revision, string Mode, Component[] Components, string[]? DenyExecuteFor = null);
+public record Policy(int Schema, string Id, string Name, int Revision, string Mode, Component[] Components, string[]? DenyExecuteFor = null, string? LaunchRunnerSid = null);
 public record Component(string Id, string Kind, string Image, string[] Roots, string[] Executables,
-    string Children, string[] Privileges, Rule[] Rules, string? ServiceName = null);
+    string Children, string[] Privileges, Rule[] Rules, string? ServiceName = null, string? RunAs = null);
 public record Rule(string Kind, string Access, string Target, string? Protocol = null,
     int? Port = null, DateTimeOffset? ExpiresUtc = null);
 public record Observation(string Component, Rule Rule, string Source, int Count = 1);
 public record Finding(string Component, Rule Rule, int Count, string Decision, string Reason);
 public record Plan(string Id, int Revision, string Mode, string Digest, string[] Blockers, string[] DenyExecuteFor,
-    object[] Identities, int Rules)
+    object[] Identities, int Rules, string? LaunchRunnerSid)
 {
     public bool CanApply => Mode != "enforce" || Blockers.Length == 0;
 }
@@ -70,6 +70,13 @@ public static class Compiler
                 new System.Security.Principal.SecurityIdentifier(x).Value == x) && deny.Distinct().Count() == deny.Length,
                 "Provide unique account SIDs for the optional execution restriction.");
         }
+        if (p.LaunchRunnerSid is { } runner)
+        {
+            Require(p.DenyExecuteFor is { Length: > 0 } && !p.DenyExecuteFor.Contains(runner) &&
+                Regex.IsMatch(runner, @"\AS-1-5-21-(?:[0-9]+-){3}[0-9]+\z") &&
+                new System.Security.Principal.SecurityIdentifier(runner).Value == runner,
+                "Use a separate standard launch account SID and at least one account denied direct execution.");
+        }
         var ids = new HashSet<string>();
         var services = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var c in p.Components)
@@ -78,6 +85,8 @@ public static class Compiler
             Require(ids.Add(c.Id), "Duplicate component ID.");
             Require(c.Kind == "app" ? c.ServiceName == null : c.Kind == "service" && c.ServiceName != null &&
                 Safe(c.ServiceName) && Regex.IsMatch(c.ServiceName, @"\A[^\\/]{1,256}\z") && services.Add(c.ServiceName), "Use app or service with a unique serviceName.");
+            Require(c.RunAs == null || c.Kind == "service" && c.RunAs is "localService" or "virtualAccount",
+                "Only a service may request localService or virtualAccount.");
             Require(LocalPath(c.Image) && c.Image.EndsWith(".exe", StringComparison.OrdinalIgnoreCase), $"{c.Id} needs an absolute local EXE path.");
             Require(c.Roots.Length is > 0 and <= 32 && c.Roots.All(x => x != null && LocalPath(x)), "Use 1-32 absolute local install directories.");
             Require(c.Executables.Length <= 256 && c.Executables.All(x => x != null && LocalPath(x) && x.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)), "Invalid associated executable.");
@@ -114,6 +123,14 @@ public static class Compiler
         }, $"Invalid {r.Kind} / {r.Access} rule for {r.Target}. Use exact resources and canonical IP addresses.");
     }
 
+    public static string? ServiceAccount(Component c) => c.RunAs switch
+    {
+        null => null,
+        "localService" => @"NT AUTHORITY\LocalService",
+        "virtualAccount" => @"NT SERVICE\" + c.ServiceName,
+        _ => throw new InvalidDataException("Unsupported service account.")
+    };
+
     public static string Profile(Policy p, Component c) => "Sillguard." + Codec.Hash($"{p.Id}/{c.Id}")[..32];
     public static Plan Compile(Policy p, bool windowsDeployment = false)
     {
@@ -122,6 +139,8 @@ public static class Compiler
         foreach (var c in p.Components)
         {
             void Block(string message) => blockers.Add($"{c.Id} · {message}");
+            if (c.Roots.Any(DesktopLaunch.Protected) || c.Rules.Any(r => r.Kind == "folder" && DesktopLaunch.Protected(r.Target)))
+                Block("Use dedicated application directories outside Windows, Microsoft and controller folders.");
             if (c.Kind == "service" && !windowsDeployment) Block("Service configuration requires the separate WindowsLab build.");
             if (c.Kind == "service" && c.Children != "inherit") Block("SCM child restrictions require a separate Windows control.");
             if (c.Privileges.Length > 0) Block("Extra privileges are unsupported.");
@@ -151,9 +170,10 @@ public static class Compiler
                 c.Rules,
                 c.Privileges,
                 sid = c.Kind == "app" ? Paths.Sid(p, c) : null,
+                runAs = ServiceAccount(c),
                 identity = c.Kind == "service" ? @"NT SERVICE\" + c.ServiceName : Profile(p, c)
             }).ToArray(),
-            p.Components.Sum(c => c.Rules.Length));
+            p.Components.Sum(c => c.Rules.Length), p.LaunchRunnerSid);
     }
 
     public static Finding[] Evaluate(Policy p, IEnumerable<Observation> input, DateTimeOffset now)

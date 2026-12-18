@@ -69,6 +69,8 @@ Get-Content C:\SillguardLab\Data\note.txt
 & $sg shortcuts sillguard-note "$env:USERPROFILE\Desktop\Note managed"
 ```
 
+For existing Start menu links and blocked direct starts, use the [launch guide](launches.md). Review and restore each changed link separately.
+
 The optional shortcut command needs a **new** folder with an existing parent. It leaves original shortcuts alone. The generated shortcuts call the installed CLI, reload the active policy and allow up to 24 hours for the job. Keep the CLI in place. A disabled policy refuses managed starts. Delete obsolete shortcuts separately.
 
 `run ID SECONDS [EXE]` accepts a registered or newly discovered executable under a matching root. An existing child process uses the parent's Windows token independently of this path selection. AppContainer creation can fail for programs requiring a full desktop environment. There is no unrestricted retry.

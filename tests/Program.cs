@@ -59,6 +59,11 @@ Reject(() => Compiler.ValidateRule(new("file", "write", @"C:\Lab\con.txt")), "de
 var tcp = new Rule("network", "outbound", "192.0.2.1", "tcp", 443);
 var svc = app with { Image = @"C:\Worker\server.exe", Roots = [@"C:\Worker"], Id = "worker", Kind = "service", ServiceName = "SampleWorker", Rules = [tcp] };
 var suite = p with { Components = [app, svc] };
+Reject(() => Compiler.Validate(p with { Components = [app with { RunAs = "virtualAccount" }] }), "desktop refuses service logon accounts");
+Reject(() => Compiler.Validate(suite with { Components = [app, svc with { RunAs = "LocalSystem" }] }), "service refuses LocalSystem and arbitrary logons");
+Check(Compiler.ServiceAccount(svc with { RunAs = "virtualAccount" }) == @"NT SERVICE\SampleWorker" &&
+    Compiler.ServiceAccount(svc with { RunAs = "localService" }) == @"NT AUTHORITY\LocalService" &&
+    Compiler.ServiceAccount(svc) == null, "service logon options are passwordless and explicit");
 Check(Compiler.Compile(suite).CanApply, "audit service collection");
 Check(!Compiler.Compile(suite with { Mode = "enforce" }).CanApply, "refuse unsupported SCM");
 Check(Compiler.Profile(suite, app) != Compiler.Profile(suite, svc), "distinct package names");
@@ -97,6 +102,22 @@ string Event(int number, string fields, string keyword = "0x8010000000000000") =
 <TimeCreated SystemTime="2026-12-18T13:07:11Z"/><Keywords>{keyword}</Keywords></System>
 <EventData>{fields}</EventData></Event>
 """;
+const string callerSid = "S-1-5-21-1-2-3-1010", runnerSid = "S-1-5-21-1-2-3-1011";
+var routed = p with { Mode = "enforce", DenyExecuteFor = [callerSid], LaunchRunnerSid = runnerSid };
+Check(Compiler.Compile(routed).LaunchRunnerSid == runnerSid, "guarded plan identifies its standard launch account");
+Reject(() => Compiler.Validate(routed with { LaunchRunnerSid = callerSid }), "runner must differ from blocked user");
+Reject(() => Compiler.Validate(routed with { DenyExecuteFor = [] }), "runner requires a direct-start restriction");
+Reject(() => DesktopLaunch.Index(routed, @"C:\Demo\extra.exe"), "unnamed directory member cannot signal the runner");
+Reject(() => DesktopLaunch.Index(suite, svc.Image), "service cannot be requested as a desktop application");
+Check(DesktopLaunch.Protected(ExplorerFailures.Shell), "Windows shell excluded from enrollment");
+var observed = DateTimeOffset.Parse("2026-12-18T13:07:11Z");
+var access = $"<Data Name='ProcessName'>{ExplorerFailures.Shell}</Data><Data Name='ObjectType'>File</Data><Data Name='ObjectName'>{app.Image}</Data><Data Name='AccessMask'>0x100020</Data><Data Name='ProcessId'>0x1092</Data><Data Name='SubjectUserSid'>{callerSid}</Data>";
+bool Prompt(string xml, uint shell = 4242, int delay = 1) => ExplorerFailures.Match(routed, xml, shell, observed.AddSeconds(-1), observed.AddSeconds(delay)) is (0, 777);
+Check(Prompt(Event(4656, access)), "failed Explorer execute for enrolled image offers a prompt");
+Check(!Prompt(Event(4656, access, "0x8020000000000000")) && !Prompt(Event(4656, access.Replace("0x100020", "0x1"))), "read-only and success audits cannot prompt");
+Check(!Prompt(Event(4656, access), 42) && !Prompt(Event(4656, access.Replace(callerSid, runnerSid))), "foreign shell or account cannot prompt");
+Check(!Prompt(Event(4656, access.Replace(app.Image, @"C:\Demo\unknown.exe"))) && !Prompt(Event(4656, access), 4242, 12), "unknown EXE and stale event cannot prompt");
+Check(LaunchSignal.Name(Codec.Digest(p), 0) != LaunchSignal.Name(Codec.Digest(routed), 0), "policy revision and content bind request endpoint");
 var networkFields = @"<Data Name='Application'>C:\Demo\new.exe</Data><Data Name='Direction'>%%14593</Data><Data Name='Protocol'>6</Data><Data Name='DestPort'>443</Data><Data Name='DestAddress'>192.0.2.1</Data>";
 var eventRow = WindowsEvents.Parse(p, Event(5157, networkFields));
 Check(eventRow?.Candidate == tcp && eventRow.Attribution == "Directory match", "Windows outbound block evidence");
@@ -168,9 +189,70 @@ try
         Check(Descriptor(data) != originalData && Descriptor(bin) != originalBin, "apply writes Windows folder ACLs");
         var links = Shortcuts.Create(testStore, writer.Id, Path.Combine(tmp.FullName, "Entries"), Environment.ProcessPath!);
         Check(links.Length == 1 && File.Exists(links[0]), "Windows created a new managed shortcut without modifying existing shortcuts");
+        var menu = Directory.CreateDirectory(Path.Combine(tmp.FullName, "Fixture Programs")).FullName;
+        string[] menuRoots = [menu];
+        string originalLink = Path.Combine(menu, "Original.lnk");
+        void MakeLink(string args)
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true)!)!;
+            try
+            {
+                dynamic link = shell.CreateShortcut(originalLink);
+                try
+                {
+                    link.TargetPath = installed;
+                    link.WorkingDirectory = bin;
+                    if (args.Length > 0) link.Arguments = args;
+                    link.Save();
+                }
+                finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(link); }
+            }
+            finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell); }
+        }
+        var active = testStore.Inspect(writer.Id);
+        string controller = Environment.ProcessPath!;
+        MakeLink("/unsupported");
+        Reject(() => LinkRoute.Plan(active, originalLink, controller, "", menuRoots), "shortcut with arguments left untouched");
+        File.Delete(originalLink);
+        MakeLink("");
+        byte[] originalBytes = File.ReadAllBytes(originalLink);
+        var linkPlan = LinkRoute.Plan(active, originalLink, controller, "", menuRoots);
+        Reject(() => LinkRoute.Apply(active, originalLink, controller, "", "wrong", menuRoots), "shortcut requires reviewed plan");
+        LinkRoute.Apply(active, originalLink, controller, "", linkPlan.Digest, menuRoots);
+        byte[] routedBytes = File.ReadAllBytes(originalLink);
+        Check(!routedBytes.SequenceEqual(originalBytes) && linkPlan.Arguments == $"open {writer.Id} \"{installed}\"", "existing shortcut routed to the registered image");
+        File.WriteAllBytes(originalLink, [1, 2, 3]);
+        Reject(() => LinkRoute.Restore(originalLink, menuRoots), "shortcut edited by a vendor is preserved");
+        File.WriteAllBytes(originalLink, routedBytes);
+        LinkRoute.Restore(originalLink, menuRoots);
+        Check(File.ReadAllBytes(originalLink).SequenceEqual(originalBytes), "restore returns byte-identical original shortcut");
+        using (var account = WindowsIdentity.GetCurrent())
+        using (var received = new ManualResetEventSlim())
+        {
+            string endpoint = LaunchSignal.Name(active.Digest, 0);
+            using (var signal = new LaunchSignal(endpoint, account.User!.Value, [callerSid], received.Set))
+            {
+                LaunchSignal.Send(endpoint);
+                Check(received.Wait(3000), "session-scoped Windows event delivers the enrolled request");
+                bool refused = false;
+                try { using var second = new LaunchSignal(endpoint, account.User.Value, [callerSid], received.Set); }
+                catch (System.ComponentModel.Win32Exception) { refused = true; }
+                Check(refused, "a second agent cannot take an existing endpoint");
+            }
+            bool missing = false;
+            try { LaunchSignal.Send(LaunchSignal.Name(active.Digest, 1)); }
+            catch (System.ComponentModel.Win32Exception) { missing = true; }
+            Check(missing, "missing request endpoint fails without an ordinary start");
+        }
         var report = Path.Combine(data, "note.txt");
         var result = Isolation.Launch(writer, 10, (_, _) => "");
         Check(result.Directory == bin && result.ExitCode == 0 && File.ReadAllText(report).StartsWith("Hello from"), "Note runs from its existing path and writes an approved file. Exit " + result.ExitCode);
+        try
+        {
+            var start = (RunResult)DesktopLaunch.Open(testStore, writer.Id, installed, null);
+            Check(start.PackageSid == result.PackageSid && start.ExitCode == 0, "shortcut open command runs Note with the expected AppContainer SID");
+        }
+        finally { System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(Native.DeleteAppContainerProfile(Compiler.Profile(writer, role))); }
         var extra = Path.Combine(bin, "new-helper.exe");
         File.Copy(installed, extra);
         var detected = Discovery.Discover("fixture", installed, new Inventory(now, [], [new("FixtureWorker", "Worker", "Stopped", "LocalService", 0, false, extra)], []));
@@ -234,12 +316,38 @@ try
             testStore.Apply(off, Codec.Digest(off));
             Check(Descriptor(bin) == originalBin && Descriptor(data) == originalData, "disable restores original DACLs");
             Reject(() => testStore.Run(writer.Id, 5), "disabled policy cannot start a managed process");
-            var guarded = writer with { Revision = 6, DenyExecuteFor = [WindowsIdentity.GetCurrent().User!.Value] };
+            Reject(() => DesktopLaunch.Open(testStore, writer.Id, installed, null), "disabled revision refuses shortcut open");
+            var guarded = writer with { Revision = 6, LaunchRunnerSid = runnerSid, DenyExecuteFor = [WindowsIdentity.GetCurrent().User!.Value] };
             testStore.Apply(guarded, Codec.Digest(guarded));
+            Permissions.VerifyEntryPoints(guarded);
+            bool noRunner = false;
+            try { DesktopLaunch.Open(testStore, writer.Id, installed, null); }
+            catch (System.ComponentModel.Win32Exception) { noRunner = true; }
+            Check(noRunner, "guarded shortcut cannot start locally if the separate account is absent");
+            using (var forwarded = new ManualResetEventSlim())
+            using (var signal = new LaunchSignal(LaunchSignal.Name(Codec.Digest(guarded), 0), guarded.DenyExecuteFor![0], [runnerSid], forwarded.Set))
+            {
+                DesktopLaunch.Open(testStore, writer.Id, installed, null);
+                Check(forwarded.Wait(3000), "guarded shortcut only signals the current approved image");
+            }
             bool blocked = false;
             try { using var direct = Process.Start(new ProcessStartInfo(installed) { UseShellExecute = false, CreateNoWindow = true }); direct!.WaitForExit(); }
             catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 5) { blocked = true; }
             Check(blocked, "Windows refuses direct execution for the specified account");
+            // Simulate an installer moving an executable with a protected DACL into the folder.
+            var moved = Path.Combine(tmp.FullName, "replacement.exe");
+            File.Copy(exe, moved);
+            var replacementFile = new FileInfo(moved);
+            var outside = replacementFile.GetAccessControl();
+            outside.SetAccessRuleProtection(true, true);
+            replacementFile.SetAccessControl(outside);
+            File.Move(moved, installed, true);
+            Reject(() => testStore.Status(writer.Id), "replacement without inherited execute denial is detected");
+            Reject(() => DesktopLaunch.Open(testStore, writer.Id, installed, null), "entry point with changed permissions cannot signal a runner");
+            File.Delete(installed);
+            File.Copy(exe, installed);
+            testStore.Status(writer.Id);
+            Check(true, "fresh replacement inheriting the directory restriction passes verification");
             var unguarded = testStore.Disable(writer.Id);
             testStore.Apply(unguarded, Codec.Digest(unguarded));
             using var allowed = Process.Start(new ProcessStartInfo(installed) { UseShellExecute = false, CreateNoWindow = true });

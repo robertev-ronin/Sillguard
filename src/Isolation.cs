@@ -20,6 +20,7 @@ public static class Isolation
         using var locked = Paths.Open(image, false);
         string dir = Path.GetDirectoryName(image)!;
         using var caller = WindowsIdentity.GetCurrent();
+        if (p.LaunchRunnerSid != null) DesktopLaunch.CheckRunner(p, caller);
         if (p.DenyExecuteFor?.Contains(caller.User!.Value) == true)
             throw new InvalidOperationException("This Windows account is denied execution. Use a separate authorized launch account.");
         var profile = Compiler.Profile(p, c);

@@ -22,7 +22,7 @@ With `inherit`, ordinary child creation stays in the job. Sillguard waits for th
 
 The controller records each directory's original discretionary access control list (DACL), protection flag and volume/file identifier. It grants rights to the role SID and asks Windows to [propagate inheritable entries](https://learn.microsoft.com/en-us/windows/win32/secauthz/automatic-propagation-of-inheritable-aces). Existing grants, protected child ACLs, moved files and explicit entries can affect access. A verified parent DACL cannot prove the result on every object.
 
-An optional `denyExecuteFor` list requests files-only inherited denial of FILE_EXECUTE for named account SIDs. This can also affect DLL loading. It cannot assign another identity. Denying the only launch account prevents it from using both original and managed shortcuts. Use a separately authorized account or established Windows application control when mandatory entry is required. Sillguard never intercepts arbitrary starts.
+An optional `denyExecuteFor` list requests files-only inherited denial of FILE_EXECUTE for named account SIDs. This can also affect DLL loading. It cannot assign another identity. Denying the only launch account prevents it from using both original and managed shortcuts. The [launch listener](launches.md) can receive a per-entry signal as a separately authorized account. A Windows Explorer denial can offer a new managed start if the right failure audit is available. Other activations remain separate. Check the actual NTFS permissions of replacement files.
 
 ![Windows configuration and recovery](diagrams/recovery.svg)
 
@@ -30,7 +30,7 @@ A machine-wide writer lock prevents concurrent policy changes. A per-policy lock
 
 ## Service and network configuration
 
-The separate [WindowsLab project](../windows-lab/README.md) configures stopped, demand-start, own-process services using LocalService or a corresponding virtual account. It requests a [restricted service SID](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/ns-winsvc-service_sid_info) and only the [change-notify privilege](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/ns-winsvc-service_required_privileges_infow). It leaves binary path, startup mode, password and account unchanged. A service SID alone cannot guarantee read isolation. Check effective access under the actual token after restart and reboot.
+The separate [WindowsLab project](../windows-lab/README.md) configures stopped, demand-start, own-process services using LocalService or a corresponding virtual account. It requests a [restricted service SID](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/ns-winsvc-service_sid_info) and only the [change-notify privilege](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/ns-winsvc-service_required_privileges_infow). It leaves binary path and startup mode untouched. An explicit service `runAs` requests a [Windows-managed logon](https://learn.microsoft.com/en-us/windows/win32/api/winsvc/nf-winsvc-changeserviceconfigw) without handling credentials. The original account is recorded for restoration. A service SID alone cannot guarantee read isolation. Check effective access under the actual token after restart and reboot.
 
 ```mermaid
 flowchart LR
@@ -59,6 +59,7 @@ IP rules cannot authenticate a particular HTTPS host. DNS, proxies, BITS, task s
 | Discovery and TCP evidence | [Discovery](../src/Discovery.cs) |
 | Validation, matching and decisions | [Policy](../src/Policy.cs) and [Paths](../src/Paths.cs) |
 | Approval, DACL changes and recovery | [Store](../src/Store.cs) and [Permissions](../src/Permissions.cs) |
+| Shortcut routing and guarded starts | [LinkRoute](../src/LinkRoute.cs), [DesktopLaunch](../src/DesktopLaunch.cs) and [ExplorerFailures](../src/ExplorerFailures.cs) |
 | Windows process creation and job lifetime | [Isolation](../src/Isolation.cs) |
 | ALE plan and aborted preflight | [WFP](../src/Wfp.cs) |
 | Service and filter deployment | [Services](../windows-lab/Services.cs) and [Filters](../windows-lab/Filters.cs) |

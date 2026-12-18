@@ -57,9 +57,12 @@ This audit draft uses a documentation-only IP address. The updater has an indepe
 | `revision` | Consecutive policy revision starting at 1 |
 | `mode` | `audit`, `enforce` or `disabled`. Use the disable command to prepare removal. |
 | `components` | One desktop role and up to 63 service roles |
+| `launchRunnerSid` | Optional dedicated standard account SID for [guarded starts](launches.md). It requires at least one other SID in `denyExecuteFor`. |
 | `denyExecuteFor` | Optional list of up to 32 explicit local or domain account SIDs. Review [direct-start limitations](architecture.md) first. |
 
 Each component has an `id`, `kind`, primary `image`, 1–32 install `roots`, up to 256 additional `executables`, `children`, `privileges` and `rules`. Use the actual Windows service name for `serviceName`. Extra privilege requests are review-only.
+
+Only service components may specify `runAs`. Omit it to use the original account. `localService` selects `NT AUTHORITY\LocalService` and `virtualAccount` selects `NT SERVICE\<service name>`. Virtual accounts [can use computer credentials on a network](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/understand-service-accounts). Review this separately from outbound IP rules. The WindowsLab tool accepts no passwords or arbitrary logon names.
 
 An exact registered image takes precedence. Roles may share an identical directory. A new executable under that shared root resolves to the desktop role if present. An ambiguous service-only match is refused. A registered service path cannot start through the desktop command. A managed child does not acquire the updater's permissions by choosing its filename. It may run from a writable location outside the roots when Windows grants execution. A separate `run` command requires a registered root.
 

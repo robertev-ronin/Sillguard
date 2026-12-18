@@ -12,6 +12,7 @@ try
     var store = new Store();
     Policy FilePolicy(string path) => Codec.Parse(File.ReadAllText(path));
     static void Print<T>(T obj) => Console.WriteLine(Codec.Print(obj));
+    if (DesktopLaunch.Command(args, store, null, "")) return 0;
     switch (args)
     {
         case ["scan"]: Print(Discovery.Scan()); break;
@@ -89,7 +90,7 @@ try
         case ["studio", "--demo"]: await Studio.Serve(true); break;
         default:
             Console.Error.WriteLine("""
-                Sillguard 0.2   /   Windows x64
+                Sillguard 0.3   /   Windows x64
                 studio [--demo] [--open]              Start the local editor, optionally open the browser
                 scan                                  Inventory processes, services and TCP peers
                 discover ID IMAGE                     Draft an application with sibling EXEs and services
@@ -110,6 +111,11 @@ try
                 associate POLICY EXE                  List another known image in a managed directory
                 resolve POLICY EXE                    Find its component without running it
                 shortcuts ID NEW_FOLDER               Create managed Windows shortcuts
+                link-plan ID SHORTCUT                 Inspect an existing desktop or Start menu link
+                link-apply ID LINK --approve DIGEST  Route the reviewed shortcut through Sillguard
+                link-restore LINK                    Restore the original shortcut and verify it
+                open ID IMAGE                        Open a registered app locally or request a guarded start
+                listen ID [--explorer]               Accept guarded requests as the dedicated standard account
                 status ID | recover ID                Verify current grants or recover a pending change
                 disable ID [--approve DIGEST]         Prepare or apply removal of managed grants
                 rollback ID REV --approve DIGEST      Apply the reviewed rollback directly

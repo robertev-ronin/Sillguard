@@ -158,6 +158,7 @@ public sealed class Store
         {
             if (settings != null) adapter!.Change(old, next, settings, false);
             Permissions.Transition(before.Folders, folders);
+            if (next != null) Permissions.VerifyEntryPoints(next);
             if (next != null && settings != null) adapter!.Verify(next, settings);
             using var actor = WindowsIdentity.GetCurrent();
             var revision = new Revision(DateTimeOffset.UtcNow, actor.User!.Value, plan.Digest, p, next != null ? after : Empty);
@@ -200,6 +201,7 @@ public sealed class Store
             if (record.Digest != Codec.Digest(txn.Requested)) throw new InvalidDataException("Unexpected recovery content.");
             RequireAdapter(txn.After, adapter);
             Permissions.Verify(record.State.Folders);
+            Permissions.VerifyEntryPoints(record.Policy);
             if (record.Policy.Mode == "enforce" && record.State.Settings != null)
                 adapter!.Verify(record.Policy, record.State.Settings);
         }
@@ -212,9 +214,18 @@ public sealed class Store
         var rev = Inspect(id);
         RequireAdapter(rev.State, adapter);
         Permissions.Verify(rev.State.Folders);
+        Permissions.VerifyEntryPoints(rev.Policy);
         if (rev.Policy.Mode == "enforce" && rev.State.Settings != null) adapter!.Verify(rev.Policy, rev.State.Settings);
         return rev;
     }
+    internal T WithActive<T>(string id, IWindowsAdapter? adapter, Func<Revision, T> work)
+    {
+        using var gate = Lock(DirectoryFor(id), true);
+        var rev = Checked(id, adapter);
+        if (rev.Policy.Mode != "enforce") throw new InvalidOperationException("Desktop routing requires an active policy.");
+        return work(rev);
+    }
+
     public object Status(string id, IWindowsAdapter? adapter = null)
     {
         using var gate = Lock(DirectoryFor(id), true);
@@ -225,6 +236,8 @@ public sealed class Store
             rev.Policy.Mode,
             rev.Policy.Revision,
             rev.State.Adapter,
+            rev.Policy.LaunchRunnerSid,
+            rev.Policy.DenyExecuteFor,
             directories = rev.State.Folders.Select(x => x.Path),
             identities = rev.Policy.Mode == "enforce" ? rev.Policy.Components.Select(c => new { c.Id, sid = Paths.Sid(rev.Policy, c) }) : null
         };

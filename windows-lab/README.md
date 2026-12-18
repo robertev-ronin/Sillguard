@@ -15,7 +15,7 @@ The [example policy](sample.json) groups Note and Courier in one directory. Note
 | WFP | One exact outbound TCP permit for Courier to `192.0.2.20:42100` and four fallback blocks per identity covering IPv4 and IPv6 connect and receive/accept |
 | Original state | Directory identities and DACLs, service SID type, required privileges and filter manifest recorded for reversal |
 
-The controller refuses to edit a running service. It requires demand start, own process, LocalService or the corresponding virtual service account, and an unambiguous executable path without arguments. It does not change the executable, account, startup mode or password. The restricted service token has different read semantics from Note's AppContainer. Test each independently.
+The controller refuses to edit a running service. It requires demand start, own process, LocalService or the corresponding virtual service account, and an unambiguous executable path without arguments. It leaves the executable and startup mode alone. Optional `runAs` selects `localService` or `virtualAccount`. Omit it to keep the original service logon. No passwords are accepted. The original account is restored on disable. A [virtual service account](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/understand-service-accounts) can use the computer's network credentials. The restricted service token has different read semantics from Note's AppContainer. Test each independently.
 
 ## Read-only planning and aborted preflight
 
@@ -64,7 +64,7 @@ sc.exe qsidtype SillguardCourier
 sc.exe qprivs SillguardCourier
 ```
 
-Verify the SID type, privilege list, folder permissions and filter conditions. Reboot the VM to exercise persistence and ensure service SID settings have taken effect. Reopen the shell in the package directory. Recheck status before testing.
+Use `sc.exe qc SillguardCourier` to verify the logon account. Verify the SID type, privilege list, folder permissions and filter conditions. The tool never starts, stops or restarts a service. Windows documents the [service SID setting](https://learn.microsoft.com/en-us/windows/desktop/api/winsvc/ns-winsvc-service_sid_info) as taking effect at system startup. Reboot the VM to exercise persistence and ensure service SID settings have taken effect. Reopen the shell in the package directory. Recheck status before testing.
 
 ```powershell
 $lab = (Resolve-Path .\Sillguard.WindowsLab.exe).Path
@@ -92,4 +92,4 @@ sc.exe qprivs SillguardCourier
 
 Compare baseline settings and permissions. Check for residual WFP entries, reboot and repeat the two-port baseline. Use `rollback ID REVISION` followed by the same command with `--approve DIGEST` for a previously active configuration. Use `recover ID` only after inspecting a pending journal and stopping affected services. Revert the snapshot after each experiment, including failed runs.
 
-See [Windows controls](https://github.com/robertev-ronin/Sillguard/blob/v0.2.0/docs/architecture.md), [failure monitoring](https://github.com/robertev-ronin/Sillguard/blob/v0.2.0/docs/monitoring.md) and [security guidance](https://github.com/robertev-ronin/Sillguard/blob/v0.2.0/SECURITY.md).
+See [Windows controls](https://github.com/robertev-ronin/Sillguard/blob/v0.3.0/docs/architecture.md), [failure monitoring](https://github.com/robertev-ronin/Sillguard/blob/v0.3.0/docs/monitoring.md) and [security guidance](https://github.com/robertev-ronin/Sillguard/blob/v0.3.0/SECURITY.md).

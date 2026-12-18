@@ -3,7 +3,7 @@ param([switch]$Studio)
 $ErrorActionPreference='Stop'
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
-    $zip=(Resolve-Path '.\artifacts\Sillguard-0.2.0-win-x64.zip').Path
+    $zip=(Resolve-Path '.\artifacts\Sillguard-0.3.0-win-x64.zip').Path
     if ((Get-FileHash -LiteralPath $zip).Hash -ne (Get-Content -LiteralPath "$zip.sha256").Split(' ')[0]) {
         throw 'Package digest mismatch.'
     }

@@ -162,7 +162,7 @@ function heading(title, description, action = "") {
 }
 function render() {
   $("#session").innerHTML =
-    `<i></i>${demo ? "Demo session" : "Local session"}<small>Windows x64 &nbsp; · &nbsp; v0.2</small>`;
+    `<i></i>${demo ? "Demo session" : "Local session"}<small>Windows x64 &nbsp; · &nbsp; v0.3</small>`;
   $("#nav").innerHTML = list
     .map(
       ([k, t], i) =>
@@ -262,7 +262,9 @@ function permissions() {
     heading(
       esc(policy.name) + " " + badge(policy.mode, "audit"),
       `Revision ${policy.revision} &nbsp; · &nbsp; ${policy.components.length} component${policy.components.length !== 1 ? "s" : ""} &nbsp; · &nbsp; ${plan.rules} rules`,
-      btn("json", "Edit JSON", "code") + btn("settings", "Settings", "edit"),
+      btn("launch", "Launches", "process") +
+        btn("json", "Edit JSON", "code") +
+        btn("settings", "Settings", "edit"),
     ) +
     `<div class="components" aria-label="Select a component">${policy.components.map((item, i) => `<button data-component="${i}" class="${i === selected ? "selected" : ""}">${icon(item.kind)}${esc(label(item))}</button>`).join("")}</div>
     <div class="identity"><div class="symbol">${icon(c.kind)}</div><div><strong>${esc(c.image.split("\\").pop())}</strong><small>${esc(c.image)}</small></div><div class="scope"><b>${c.roots.length} install folder${c.roots.length === 1 ? "" : "s"} · ${1 + c.executables.length} known EXEs</b><small>${c.kind === "app" ? "AppContainer" : "Windows service SID"} · ${c.children === "inherit" ? "Children inherit" : "Children blocked"}</small></div>${btn("scope", "Edit scope", "edit")}</div>
@@ -276,6 +278,32 @@ function permissions() {
       "No explicit grants. Add an exact rule or review learning evidence.",
     ) +
     `<div class="footnote">${icon("lock")}<span>Child processes &nbsp; <b>${esc(c.children)}</b></span><span>Extra privileges &nbsp; <b>${c.privileges.length}</b></span>${btn("plan", "Review plan", "arrow", "quiet")}</div>`;
+}
+function editLaunches() {
+  modal(
+    "Desktop launches",
+    `
+  <p>Start menu and desktop links can route through Sillguard after a separate CLI review. Direct EXE starts use the ordinary account unless Windows blocks them.</p>
+  <label>Accounts denied direct execution · one SID per line<textarea class="compact" name="blocked" spellcheck="false" placeholder="Optional Windows account SIDs">${esc((policy.denyExecuteFor || []).join("\n"))}</textarea></label>
+  <label>Separate launch account SID<input name="runner" spellcheck="false" placeholder="Optional standard account" value="${esc(policy.launchRunnerSid || "")}"></label>
+  <p>Denied accounts need a separate runner to use managed shortcuts. Start the listener in the same desktop session. An Explorer prompt also needs Windows failure auditing.</p>
+  <p>Only known desktop EXEs can be requested. This draft does not change shortcuts or start a listener.</p>`,
+    async (v) => {
+      const next = structuredClone(policy);
+      const blocked = v
+        .get("blocked")
+        .split(/\r?\n/)
+        .map((x) => x.trim())
+        .filter(Boolean);
+      const runner = v.get("runner").trim();
+      if (blocked.length) next.denyExecuteFor = blocked;
+      else delete next.denyExecuteFor;
+      if (runner) next.launchRunnerSid = runner;
+      else delete next.launchRunnerSid;
+      await setPolicy(next);
+    },
+    "Save to draft",
+  );
 }
 function editScope() {
   const c = component();
@@ -291,6 +319,7 @@ function editScope() {
     <label>Primary executable<input name="image" required value="${esc(c.image)}"></label>
     <label>Install directories · one per line<textarea class="compact" name="roots" required>${esc(c.roots.join("\n"))}</textarea></label>
     <label>Other known executables · one per line<textarea class="compact" name="executables">${esc(c.executables.join("\n"))}</textarea></label>
+    ${c.kind === "service" ? `<label>Windows service logon<select name="runAs">${options(["original", "localService", "virtualAccount"], c.runAs || "original")}</select></label><p>WindowsLab only. A virtual account can use the computer’s network credentials. Review before changing the logon.</p>` : ""}
     <label>Child processes<select name="children">${options(["inherit", "deny"], c.children)}</select></label>
     <p>New executables under these directories match this role when started through Sillguard. Ordinary direct starts require separate Windows restrictions.</p>`,
     async (v) => {
@@ -301,6 +330,11 @@ function editScope() {
         executables: lines(v.get("executables")),
         children: v.get("children"),
       });
+      if (c.kind === "service") {
+        if (v.get("runAs") === "original")
+          delete next.components[selected].runAs;
+        else next.components[selected].runAs = v.get("runAs");
+      }
       await setPolicy(next);
     },
   );
@@ -366,7 +400,7 @@ function review() {
   <div class="toolbar"><h2>Windows identities</h2></div>
   <article id="identities">
     <p>Managed desktop starts share the AppContainer SID below. Each service has its own Windows identity.</p>
-    ${plan.identities.map((role) => `<div class="blocker"><b>${esc(role.id)}</b> · ${role.kind === "app" ? "AppContainer" : "Service"}<br><code>${esc(role.sid || role.identity)}</code><br><small>${esc(role.roots.join(" · "))}</small></div>`).join("")}
+    ${plan.identities.map((role) => `<div class="blocker"><b>${esc(role.id)}</b> · ${role.kind === "app" ? "AppContainer" : "Service"}<br><code>${esc(role.sid || role.identity)}</code><br><small>${esc(role.roots.join(" · "))}${role.runAs ? " · Log on as " + esc(role.runAs) : ""}</small></div>`).join("")}
   </article>
   <div class="toolbar"><h2>Unsupported desktop settings</h2>${badge(plan.blockers.length + " items", plan.blockers.length ? "warn" : "ok")}</div>
   <article>${
@@ -378,7 +412,7 @@ function review() {
   <div class="toolbar"><h2>Windows configuration</h2></div>
   <article><b>Service and network settings · WindowsLab</b>
   <p>${windowsPlan.blockers.length ? esc(windowsPlan.blockers.length) + " rules or configuration choices still require review." : "The Windows configuration tool can plan these settings. Test only in a disposable environment."}</p>
-  <p>${plan.denyExecuteFor.length ? "Windows will deny execution to " + plan.denyExecuteFor.length + " listed account(s), including launches under those accounts." : "Direct starts outside Sillguard can retain ordinary user access."}</p></article>
+  <p>${plan.denyExecuteFor.length ? "Request a Windows execute denial for " + plan.denyExecuteFor.length + " account(s). " + (plan.launchRunnerSid ? "Managed shortcuts require a listener running as " + esc(plan.launchRunnerSid) + "." : "Those accounts cannot use managed shortcuts without a separate runner.") : "Direct starts outside Sillguard can retain ordinary user access."}</p></article>
   <div class="toolbar"><h2>Administrator approval</h2></div>
   <article><p>The digest covers the policy JSON. Replacing an executable keeps the same identity. Check the CLI plan before approving it from an administrator shell.</p>
   <pre>sillguard plan ${esc(policy.id)}.json${plan.canApply ? "\nsillguard apply " + esc(policy.id) + ".json --approve " + esc(plan.digest) : ""}</pre><small>SHA-256 &nbsp; ${esc(plan.digest)}</small></article>`;
@@ -598,6 +632,9 @@ document.addEventListener("click", async (e) => {
         );
         break;
       }
+      case "launch":
+        editLaunches();
+        break;
       case "scope":
         editScope();
         break;

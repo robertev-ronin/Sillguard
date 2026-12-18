@@ -5,7 +5,7 @@ using Sillguard;
 internal record ServiceState(string Name, string Image, string Account, uint SidType, string[] Privileges);
 internal record ServiceChange(ServiceState Baseline, ServiceState Before, ServiceState After);
 
-// SCM owns the account and executable. Never replace its ImagePath, password, start mode or binary.
+// Only SCM-managed passwordless identities are eligible. ImagePath, start mode and the binary stay intact.
 internal static unsafe class Services
 {
     const string Adv = "advapi32.dll";
@@ -16,6 +16,10 @@ internal static unsafe class Services
     [DllImport(Adv, SetLastError = true)] static extern bool QueryServiceConfigW(nint h, byte* data, int length, out int used);
     [DllImport(Adv, SetLastError = true)] static extern bool QueryServiceConfig2W(nint h, int level, byte* data, int length, out int used);
     [DllImport(Adv, SetLastError = true)] static extern bool ChangeServiceConfig2W(nint h, int level, void* data);
+    [DllImport(Adv, SetLastError = true, ExactSpelling = true, CharSet = CharSet.Unicode)]
+    static extern bool ChangeServiceConfigW(nint h, uint type, uint start, uint error, nint path, nint group, nint tag,
+        nint dependencies, string account, nint password, nint display);
+    static bool Account(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
     static void Check(bool ok) { if (!ok) throw new Win32Exception(Marshal.GetLastWin32Error()); }
 
     static T With<T>(string name, bool edit, Func<nint, T> action)
@@ -75,7 +79,7 @@ internal static unsafe class Services
         With(target.Name, true, h =>
         {
             var actual = Read(h, target.Name, target.Image, true);
-            if (actual.Account != target.Account || (actual.SidType != target.SidType && actual.SidType != from.SidType)
+            if ((!Account(actual.Account, target.Account) && !Account(actual.Account, from.Account)) || (actual.SidType != target.SidType && actual.SidType != from.SidType)
                 || (!actual.Privileges.SequenceEqual(from.Privileges) && !actual.Privileges.SequenceEqual(target.Privileges)))
                 throw new InvalidOperationException("SCM settings changed externally.");
             if (actual.SidType != target.SidType)
@@ -94,10 +98,17 @@ internal static unsafe class Services
                     Check(ChangeServiceConfig2W(h, 6, &pointer));
                 }
             }
+            if (!Account(actual.Account, target.Account))
+            {
+                if (!Account(target.Account, @"NT AUTHORITY\LocalService") && !Account(target.Account, @"NT SERVICE\" + target.Name))
+                    throw new InvalidOperationException("Refusing a custom service account.");
+                Stopped(h);
+                Check(ChangeServiceConfigW(h, uint.MaxValue, uint.MaxValue, uint.MaxValue, 0, 0, 0, 0, target.Account, 0, 0));
+            }
             if (!Same(Read(h, target.Name, target.Image, true), target)) throw new InvalidDataException("SCM verification failed.");
             return 0;
         });
     }
-    public static bool Same(ServiceState a, ServiceState b) => a.Name == b.Name && a.Account == b.Account && a.Image == b.Image &&
+    public static bool Same(ServiceState a, ServiceState b) => a.Name == b.Name && Account(a.Account, b.Account) && a.Image == b.Image &&
         a.SidType == b.SidType && a.Privileges.SequenceEqual(b.Privileges);
 }

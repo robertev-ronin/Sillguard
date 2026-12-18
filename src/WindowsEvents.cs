@@ -63,7 +63,7 @@ public static class WindowsEvents
         } while (true);
     }
 
-    static string DrivePath(string image)
+    internal static string DrivePath(string image)
     {
         if (image.StartsWith(@"\??\")) return image[4..];
         if (!image.StartsWith(@"\Device\", StringComparison.OrdinalIgnoreCase)) return image;

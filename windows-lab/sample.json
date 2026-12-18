@@ -27,6 +27,7 @@
       "id": "courier",
       "kind": "service",
       "serviceName": "SillguardCourier",
+      "runAs": "localService",
       "image": "C:\\SillguardLab\\Bin\\Courier.exe",
       "roots": [
         "C:\\SillguardLab\\Bin"

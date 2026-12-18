@@ -4,7 +4,7 @@ namespace Sillguard;
 
 internal static class Shortcuts
 {
-    // This creates new shortcuts only. Never rewrite a vendor's Start menu or file associations.
+    // The shortcuts command only creates new links. Existing links require a separate reviewed plan.
     internal static string[] Create(Store store, string id, string destination, string cli, string prefix = "", IWindowsAdapter? adapter = null)
     {
         _ = store.Status(id, adapter);
@@ -35,7 +35,7 @@ internal static class Shortcuts
                 try
                 {
                     shortcut.TargetPath = cli;
-                    shortcut.Arguments = $"{prefix}run {p.Id} 86400 \"{file}\"";
+                    shortcut.Arguments = $"{prefix}open {p.Id} \"{file}\"";
                     shortcut.WorkingDirectory = Path.GetDirectoryName(cli)!;
                     shortcut.Description = "Start in the Windows AppContainer for " + id;
                     shortcut.WindowStyle = 7;

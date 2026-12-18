@@ -53,6 +53,10 @@
       "minContains": 1,
       "maxContains": 1
     },
+    "launchRunnerSid": {
+      "type": "string",
+      "pattern": "^S-1-5-21-(?:[0-9]+-){3}[0-9]+$"
+    },
     "denyExecuteFor": {
       "type": "array",
       "items": {
@@ -114,6 +118,9 @@
           "maxItems": 1024,
           "uniqueItems": true
         },
+        "runAs": {
+          "enum": ["localService", "virtualAccount"]
+        },
         "serviceName": {
           "type": "string",
           "minLength": 1
@@ -152,8 +159,9 @@
       },
       "else": {
         "not": {
-          "required": [
-            "serviceName"
+          "anyOf": [
+            {"required": ["serviceName"]},
+            {"required": ["runAs"]}
           ]
         }
       }

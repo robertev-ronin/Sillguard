@@ -14,6 +14,7 @@ try
     var adapter = new WindowsLab();
     Policy Read(string path) => Codec.Parse(File.ReadAllText(path));
     void Print(object value) => Console.WriteLine(Codec.Print(value));
+    if (DesktopLaunch.Command(command, store, adapter, "--disposable-vm ")) return 0;
     switch (command)
     {
         case ["plan", var file]:
@@ -27,7 +28,7 @@ try
                 _ when !plan.CanApply => "Unsupported configuration",
                 _ => "Configure Windows"
             };
-            Print(new { plan, operation, filters = configuring ? Wfp.Plan(p) : [], services = p.Components.Where(c => configuring && c.Kind == "service").Select(c => new { c.ServiceName, c.Image, sidType = "restricted", privileges = new[] { "SeChangeNotifyPrivilege" } }) });
+            Print(new { plan, operation, filters = configuring ? Wfp.Plan(p) : [], services = p.Components.Where(c => configuring && c.Kind == "service").Select(c => new { c.ServiceName, c.Image, runAs = Compiler.ServiceAccount(c) ?? "original account", restart = "Apply while stopped. Reboot for SID changes before starting the service.", sidType = "restricted", privileges = new[] { "SeChangeNotifyPrivilege" } }) });
             return plan.CanApply ? 0 : 2;
         case ["apply", var path, "--approve", var digest]: Print(store.Apply(Read(path), digest, adapter)); break;
         case ["shortcuts", var id, var folder]: Print(Shortcuts.Create(store, id, folder, Environment.ProcessPath!, "--disposable-vm ", adapter)); break;
@@ -72,7 +73,7 @@ internal sealed class WindowsLab : IWindowsAdapter
             var actual = Services.Inspect(name, c?.Image ?? existing!.After.Image);
             if (existing != null && !Services.Same(actual, existing.After)) throw new InvalidDataException("Service drift. Restore recorded configuration before proceeding.");
             var baseline = existing?.Baseline ?? actual;
-            var desired = c == null ? baseline : actual with { SidType = 3, Privileges = ["SeChangeNotifyPrivilege"] };
+            var desired = c == null ? baseline : actual with { Account = Compiler.ServiceAccount(c) ?? baseline.Account, SidType = 3, Privileges = ["SeChangeNotifyPrivilege"] };
             edits.Add(new(baseline, actual, desired));
         }
         Bank? bank = next == null ? null : Bank.Create(next);

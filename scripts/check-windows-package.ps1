@@ -3,7 +3,7 @@ param([switch]$Wfp)
 $ErrorActionPreference='Stop'
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
-    $zip=(Resolve-Path '.\artifacts\Sillguard-WindowsLab-0.2.0-win-x64.zip').Path
+    $zip=(Resolve-Path '.\artifacts\Sillguard-WindowsLab-0.3.0-win-x64.zip').Path
     if ((Get-FileHash -LiteralPath $zip).Hash -ne (Get-Content -LiteralPath "$zip.sha256").Split(' ')[0]) {
         throw 'WindowsLab package digest mismatch.'
     }
@@ -21,6 +21,7 @@ try {
     $result=& $cli --disposable-vm plan $sample | ConvertFrom-Json
     if ($LASTEXITCODE -or !$result.plan.canApply -or $result.filters.Count -ne 9 -or
         $result.services.Count -ne 1 -or $result.services[0].serviceName -ne 'SillguardCourier' -or
+        $result.services[0].runAs -ne 'NT AUTHORITY\LocalService' -or
         @($result.filters | Where-Object { $_.action -eq 'permit' -and $_.peer -eq '192.0.2.20' -and $_.remotePort -eq 42100 }).Count -ne 1) {
         throw 'Unexpected service and filter plan.'
     }

@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/mark.png" width="84" alt="Sillguard shield"></p>
 <h1 align="center">Sillguard</h1>
-<p align="center"><b>Windows application hardening tools</b> &nbsp; · &nbsp; Private preview 0.2 &nbsp; · &nbsp; Windows x64</p>
+<p align="center"><b>Windows application hardening tools</b> &nbsp; · &nbsp; Private preview 0.3 &nbsp; · &nbsp; Windows x64</p>
 
 Give an installed application a stable Windows identity, group its executables and services, and specify the folders and network peers each role needs. Sillguard configures Windows. Windows checks access.
 
@@ -15,16 +15,26 @@ Give an installed application a stable Windows identity, group its executables a
 | Discover | Scan processes, service hosts and TCP peers. Group EXEs and services under a chosen installation folder. |
 | Review | Edit folders, known entry points, service roles and communication rules in Studio. Review Windows failures and learned requests. |
 | Apply | Add Windows access control entries to selected existing directories. Record original permissions and check the result. |
-| Start | Launch an installed EXE at its original location under a restricted token and AppContainer. Create new Windows shortcuts for known entry points. |
+| Start | Launch an installed EXE at its original location under a restricted token and AppContainer. Create new links or route an existing Start menu or desktop shortcut with a reversible, reviewed change. |
 | Update | Replace an executable without changing the role. Resolve new entry points by directory. Choose inherited children or block them. |
 | Recover | Roll back to an older policy, disable the active policy, or recover an interrupted operation. |
-| Services and networking | The separate **WindowsLab** build configures restricted service SIDs, required privileges and persistent Windows Filtering Platform filters. Live deployment is unverified. |
+| Services and networking | The separate **WindowsLab** build configures service logon accounts, restricted service SIDs, required privileges and persistent Windows Filtering Platform filters. Live deployment is unverified. |
 
-**Important boundary.** A directory identifies which role Sillguard should use. Windows does not automatically assign that role to every Explorer double-click. Use a managed shortcut or the CLI. An optional Windows execute denial can block specified accounts, including when those same accounts try the managed shortcut. There is no transparent rerouting of arbitrary starts. The preview is intended for controlled testing.
+## What happens when someone opens a program?
+
+| How they open it | What Windows and Sillguard do |
+| --- | --- |
+| Reviewed Start menu or desktop link | Sillguard opens the registered EXE with the restricted token and AppContainer. A separate standard-account listener can handle requests for users denied direct execution. |
+| Double-click the original EXE | With a matching execute denial Windows blocks the original start. A matching Windows failure audit can trigger a confirmation prompt to start a new managed instance. Without the denial, a normal user start remains possible. |
+| Windows service | Service Control Manager uses the configured service logon and service SID. The desktop listener cannot start a service. |
+
+**There is no transparent machine-wide redirect.** Enrollment is explicit. Leave Microsoft applications and Windows components outside the list. The [launch guide](docs/launches.md) explains the two accounts, required auditing, unsupported shortcuts and restoration. End-to-end Explorer prompts still need a disposable Windows test.
+
+![Desktop launch settings in Studio](docs/screens/launches.png)
 
 ## Try the editor safely
 
-Download the [private Windows x64 preview](https://github.com/robertev-ronin/Sillguard/releases/tag/v0.2.0). Verify the matching SHA-256 file and extract the entire archive. The builds are unsigned.
+Download the [private Windows x64 preview](https://github.com/robertev-ronin/Sillguard/releases/tag/v0.3.0). Verify the matching SHA-256 file and extract the entire archive. The builds are unsigned.
 
 1. Open **Start Demo.cmd** from the desktop tools package as a standard user. Atlas Desktop, AtlasIndexer and AtlasUpdater are fictional examples. Demo mode does not register live scan, enrollment, event log or learning routes.
 2. In **Permissions**, choose **Edit scope**. The desktop role has three known EXEs in one directory. The two services have separate roles. Add a folder rule to the desktop role and inspect the other roles.
@@ -53,7 +63,7 @@ Read-only event reports distinguish registered image paths from other files unde
 - [Policy reference](docs/policy.md) describes [schema 2](schema/policy.v2.json) and how directories, service names and executable paths resolve.
 - [Windows controls](docs/architecture.md) explains process creation, ACLs, service settings and filter selection.
 - [Monitoring](docs/monitoring.md) explains Windows event IDs, learning and missing evidence.
-- [WindowsLab validation](https://github.com/robertev-ronin/Sillguard/blob/v0.2.0/windows-lab/README.md) covers the optional service and network experiment.
+- [WindowsLab validation](https://github.com/robertev-ronin/Sillguard/blob/v0.3.0/windows-lab/README.md) covers the optional service and network experiment.
 - [Test matrix and packaging](docs/testing.md) distinguishes measured behavior from outstanding tests.
 - [Security guidance](SECURITY.md) covers assumptions, sensitive artifacts and recovery.
 

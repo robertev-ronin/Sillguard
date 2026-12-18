@@ -5,7 +5,7 @@ Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
     & "$PSScriptRoot\build-probe.ps1"
     $out=Join-Path (Get-Location) ('artifacts\windows-'+[Guid]::NewGuid().ToString('N'))
-    $zip=Join-Path (Get-Location) 'artifacts\Sillguard-WindowsLab-0.2.0-win-x64.zip'
+    $zip=Join-Path (Get-Location) 'artifacts\Sillguard-WindowsLab-0.3.0-win-x64.zip'
     if (Test-Path -LiteralPath $zip) {throw 'Move the existing Windows lab archive first.'}
     $publish=$out+'-publish'
     dotnet publish windows-lab -c Release -r win-x64 --self-contained true -p:DebugType=None -o $publish

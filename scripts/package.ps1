@@ -5,7 +5,7 @@ Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
     & "$PSScriptRoot\build-probe.ps1"
     $out=Join-Path (Get-Location) ('artifacts\package-'+[Guid]::NewGuid().ToString('N'))
-    $zip=Join-Path (Get-Location) 'artifacts\Sillguard-0.2.0-win-x64.zip'
+    $zip=Join-Path (Get-Location) 'artifacts\Sillguard-0.3.0-win-x64.zip'
     dotnet publish src -c Release -r win-x64 --self-contained true -p:DebugType=None -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $out
     if ($LASTEXITCODE) {throw 'Publish failed.'}
     Copy-Item -LiteralPath 'scripts\Start Studio.cmd','scripts\Start Demo.cmd','README.md','SECURITY.md' -Destination $out
@@ -15,7 +15,7 @@ try {
     [void][IO.Directory]::CreateDirectory((Join-Path $out 'Sample\Data'))
     Copy-Item -LiteralPath 'samples\note.json' -Destination (Join-Path $out 'Sample')
     Copy-Item -LiteralPath 'artifacts\lab\Note.exe' -Destination $noteDir
-    $origin='https://github.com/robertev-ronin/Sillguard/blob/v0.2.0/'
+    $origin='https://github.com/robertev-ronin/Sillguard/blob/v0.3.0/'
     foreach ($doc in (Get-ChildItem -LiteralPath (Join-Path $out 'docs') -Filter '*.md')) {
         $text=[IO.File]::ReadAllText($doc.FullName).Replace('](../src/wwwroot/demo/','](../wwwroot/demo/')
         foreach ($folder in 'src','tests','samples','windows-lab','scripts') {
