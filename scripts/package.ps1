@@ -10,7 +10,7 @@ try {
     if ($LASTEXITCODE) {throw 'Publish failed.'}
     Copy-Item -LiteralPath 'artifacts\lab\Note.exe','scripts\Start Studio.cmd','scripts\Start Demo.cmd','README.md','SECURITY.md' -Destination $out
     Copy-Item -LiteralPath 'docs','schema' -Destination $out -Recurse
-    $origin='https://github.com/robertev-alchemy/Sillguard/blob/v0.1.0/'
+    $origin='https://github.com/robertev-ronin/Sillguard/blob/v0.1.0/'
     foreach ($doc in (Get-ChildItem -LiteralPath (Join-Path $out 'docs') -Filter '*.md')) {
         $text=[IO.File]::ReadAllText($doc.FullName).Replace('](../src/wwwroot/demo/','](../wwwroot/demo/')
         foreach ($folder in 'src','tests','samples') {

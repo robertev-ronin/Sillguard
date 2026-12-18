@@ -11,7 +11,7 @@ Sillguard keeps an application, its services and their communication rules in on
 
 ## Try it without scanning your computer
 
-1. Download the [private Windows x64 preview](https://github.com/robertev-alchemy/Sillguard/releases/tag/v0.1.0). Verify the ZIP against the accompanying SHA-256 file and extract it to a trusted folder. The unsigned preview includes the runtime.
+1. Download the [private Windows x64 preview](https://github.com/robertev-ronin/Sillguard/releases/tag/v0.1.0). Verify the ZIP against the accompanying SHA-256 file and extract it to a trusted folder. The unsigned preview includes the runtime.
 2. Run **Start Demo.cmd** as a standard user. The editor opens on a random loopback port with a fictional Atlas Desktop policy and two services. Demo mode omits the scan, enrollment and live learning routes.
 3. Open **Learning** and review the suggested TCP endpoint. Change the address, add the rule to the draft, then compare the policy decisions. Switch between Atlas Desktop and AtlasUpdater to see how grants stay separate.
 4. Choose **Review plan** to see which controls are missing. **Save draft** downloads JSON. Close the console with Ctrl+C to end the session.
@@ -36,7 +36,7 @@ The demo has fictional hashes and revision 3 so you can explore a policy already
 Install the .NET 10 SDK on Windows x64. The core tools use C# with Windows API interop. The browser editor uses local HTML, CSS and JavaScript. The two test programs are small native C executables.
 
 ```powershell
-git clone https://github.com/robertev-alchemy/Sillguard.git
+git clone https://github.com/robertev-ronin/Sillguard.git
 Set-Location Sillguard
 .\scripts\verify.ps1
 .\src\bin\Release\net10.0-windows\win-x64\sillguard.exe studio --demo --open
