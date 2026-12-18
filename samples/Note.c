@@ -1,4 +1,4 @@
-/* A single-file toy app. Only writes the pre-existing report from inside an AppContainer. */
+/* A single-file toy app. Only writes the report in the sibling Data folder from inside an AppContainer. */
 typedef void *HANDLE;
 typedef unsigned long DWORD;
 #define API __declspec(dllimport)
@@ -16,7 +16,7 @@ void entry(void) {
     if (!OpenProcessToken(GetCurrentProcess(),8,&token)) ExitProcess(1);
     if (!GetTokenInformation(token,29,&container,4,&length) || !container) ExitProcess(2);
     CloseHandle(token);
-    HANDLE out=CreateFileW(L"note.txt",2,0,0,3,0,0);
+    HANDLE out=CreateFileW(L"..\\Data\\note.txt",2,0,0,2,0,0);
     if (out==(HANDLE)-1) ExitProcess(3);
     if (!WriteFile(out,message,sizeof(message)-1,&length,0) || length!=sizeof(message)-1) ExitProcess(4);
     CloseHandle(out);

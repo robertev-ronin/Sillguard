@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="557" viewBox="0 0 1100 557" role="img" aria-labelledby="heading desc">
+<title id="heading">Sillguard configures the policy. Windows applies the controls.</title><desc id="desc">One application can have a desktop identity and separate service identities.</desc><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#4f8078"/></marker></defs>
+<g font-family="Segoe UI,Arial,sans-serif"><rect x="1" y="1" width="1098" height="555" rx="22" fill="#f4f9f8" stroke="#c4ded9"/>
+<text x="35" y="37" font-size="14" font-weight="700" fill="#0c715f" letter-spacing="1.6">SILLGUARD   /   01</text>
+<text x="34" y="78" font-size="30" font-weight="700" fill="#102f2e" >Sillguard configures the policy. Windows applies the controls.</text>
+<text x="35" y="108" font-size="17" font-weight="400" fill="#4b6572" >One application can have a desktop identity and separate service identities.</text>
+<text x="36" y="157" font-size="14" font-weight="700" fill="#0c715f" letter-spacing="1.6">DISCOVERY</text>
+<text x="402" y="157" font-size="14" font-weight="700" fill="#0c715f" letter-spacing="1.6">REVIEW AND APPLY</text>
+<text x="770" y="157" font-size="14" font-weight="700" fill="#0c715f" letter-spacing="1.6">WINDOWS</text>
+<rect x="35" y="179" width="292" height="104" rx="14" fill="#fff" stroke="#cadfdb"/><text x="52" y="209" font-size="19" font-weight="650" fill="#112f33" >Application directories</text><text x="52" y="236" font-size="16" font-weight="400" fill="#4b6572" >Main EXE and helpers</text><text x="52" y="259" font-size="16" font-weight="400" fill="#4b6572" >Service names and images</text>
+<rect x="35" y="318" width="292" height="104" rx="14" fill="#fff" stroke="#cadfdb"/><text x="52" y="348" font-size="19" font-weight="650" fill="#112f33" >Evidence</text><text x="52" y="375" font-size="16" font-weight="400" fill="#4b6572" >TCP samples and CSV</text><text x="52" y="398" font-size="16" font-weight="400" fill="#4b6572" >Windows audit failures</text>
+<rect x="401" y="179" width="292" height="104" rx="14" fill="#dcf6ec" stroke="#8ad8bf"/><text x="418" y="209" font-size="19" font-weight="650" fill="#112f33" >One policy per suite</text><text x="418" y="236" font-size="16" font-weight="400" fill="#4b6572" >Directory and role bindings</text><text x="418" y="259" font-size="16" font-weight="400" fill="#4b6572" >Explicit folder and peer rules</text>
+<rect x="401" y="318" width="292" height="104" rx="14" fill="#dcf6ec" stroke="#8ad8bf"/><text x="418" y="348" font-size="19" font-weight="650" fill="#112f33" >Administrator approval</text><text x="418" y="375" font-size="16" font-weight="400" fill="#4b6572" >Save the previous settings</text><text x="418" y="398" font-size="16" font-weight="400" fill="#4b6572" >Apply and read back changes</text>
+<rect x="768" y="179" width="296" height="104" rx="14" fill="#fff" stroke="#cadfdb"/><text x="785" y="209" font-size="19" font-weight="650" fill="#112f33" >Desktop controls</text><text x="785" y="236" font-size="16" font-weight="400" fill="#4b6572" >AppContainer, restricted token</text><text x="785" y="259" font-size="16" font-weight="400" fill="#4b6572" >NTFS permissions and job</text>
+<rect x="768" y="318" width="296" height="104" rx="14" fill="#fff" stroke="#cadfdb"/><text x="785" y="348" font-size="19" font-weight="650" fill="#112f33" >Windows lab controls</text><text x="785" y="375" font-size="16" font-weight="400" fill="#4b6572" >Service Control Manager</text><text x="785" y="398" font-size="16" font-weight="400" fill="#4b6572" >Windows Filtering Platform</text>
+<path d="M327 231 H394" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" />
+<path d="M327 370 H358 V265 H394" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" />
+<path d="M547 283 V312" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" />
+<path d="M693 370 H727 V231 H761" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" />
+<path d="M693 370 H761" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" />
+<path d="M915 422 V463 H180 V429" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" stroke-dasharray="7 6"/>
+<text x="346" y="500" font-size="18" font-weight="650" fill="#0a6656" >Windows Security log → human review</text>
+<text x="297" y="528" font-size="17" font-weight="400" fill="#4b6572" >A recorded denial never creates a permission automatically.</text>
+</g></svg>

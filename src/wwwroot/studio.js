@@ -9,6 +9,8 @@ const esc = (value) =>
       ],
   );
 const paths = {
+  blocks: "M12 3 3 7v5q0 5 9 9 9-4 9-9V7ZM12 8v5m0 3h.1",
+  folder: "M3 6h7l2 2h9v11H3Z",
   scan: "M4 8V4h4m8 0h4v4M4 16v4h4m8 0h4v-4M3 12h18",
   shield: "M12 3 4 6v6c0 4 4 7 8 9 4-2 8-5 8-9V6ZM9 12l2 2 4-4",
   pulse: "M2 12h5l3-8 4 16 3-8h5",
@@ -41,8 +43,10 @@ const list = [
   ["shield", "Permissions"],
   ["pulse", "Learning"],
   ["review", "Review plan"],
+  ["blocks", "Windows blocks"],
 ];
 const kinds = {
+  folder: ["read", "write", "execute"],
   file: ["read", "write", "execute"],
   network: ["outbound", "inbound"],
   ipc: ["pipe", "rpc", "com", "broker"],
@@ -50,6 +54,7 @@ const kinds = {
   process: ["start"],
 };
 const titles = {
+  folder: "Folder",
   file: "File",
   network: "Network",
   ipc: "IPC",
@@ -58,10 +63,12 @@ const titles = {
 };
 let policy,
   plan,
+  windowsPlan,
   inventory,
   demo = false,
   evidence = [],
   findings = [],
+  report = null,
   tab = 0,
   selected = 0,
   dirty = false;
@@ -111,8 +118,10 @@ async function setPolicy(data, changed = true, reset = false) {
   const results = rows.length
     ? await api("explain", { policy: next.policy, evidence: rows })
     : [];
+  if (reset || (policy && policy.id !== next.policy.id)) report = null;
   policy = next.policy;
   plan = next.plan;
+  windowsPlan = next.windows;
   dirty = changed;
   evidence = rows;
   findings = results;
@@ -153,7 +162,7 @@ function heading(title, description, action = "") {
 }
 function render() {
   $("#session").innerHTML =
-    `<i></i>${demo ? "Demo session" : "Local session"}<small>Windows x64 &nbsp; · &nbsp; v0.1</small>`;
+    `<i></i>${demo ? "Demo session" : "Local session"}<small>Windows x64 &nbsp; · &nbsp; v0.2</small>`;
   $("#nav").innerHTML = list
     .map(
       ([k, t], i) =>
@@ -179,6 +188,7 @@ function render() {
   if (tab === 1) permissions();
   if (tab === 2) learning();
   if (tab === 3) review();
+  if (tab === 4) blocks();
 }
 function inventoryPage() {
   const rows = inventory?.processes || [];
@@ -255,7 +265,7 @@ function permissions() {
       btn("json", "Edit JSON", "code") + btn("settings", "Settings", "edit"),
     ) +
     `<div class="components" aria-label="Select a component">${policy.components.map((item, i) => `<button data-component="${i}" class="${i === selected ? "selected" : ""}">${icon(item.kind)}${esc(label(item))}</button>`).join("")}</div>
-    <div class="identity"><div class="symbol">${icon(c.kind)}</div><div><strong>${esc(c.image.split("\\").pop())}</strong><small>${esc(c.image)}</small></div><div class="hash">SHA-256 <code>${esc(c.sha256.slice(0, 10))}…</code></div></div>
+    <div class="identity"><div class="symbol">${icon(c.kind)}</div><div><strong>${esc(c.image.split("\\").pop())}</strong><small>${esc(c.image)}</small></div><div class="scope"><b>${c.roots.length} install folder${c.roots.length === 1 ? "" : "s"} · ${1 + c.executables.length} known EXEs</b><small>${c.kind === "app" ? "AppContainer" : "Windows service SID"} · ${c.children === "inherit" ? "Children inherit" : "Children blocked"}</small></div>${btn("scope", "Edit scope", "edit")}</div>
     <div class="toolbar"><div><h2>Allowed resources</h2><p>Unlisted requests default to deny in policy evaluation.</p></div>${btn("add", "Add rule", "plus", "primary")}</div>` +
     table(
       ["Type", "Target", "Access", "Expires", ""],
@@ -267,12 +277,68 @@ function permissions() {
     ) +
     `<div class="footnote">${icon("lock")}<span>Child processes &nbsp; <b>${esc(c.children)}</b></span><span>Extra privileges &nbsp; <b>${c.privileges.length}</b></span>${btn("plan", "Review plan", "arrow", "quiet")}</div>`;
 }
+function editScope() {
+  const c = component();
+  const lines = (v) =>
+    v
+      .split(/\r?\n/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+  modal(
+    "Application scope",
+    `
+    <p>Windows identity follows the component. A replacement uses the same role on its next managed start.</p>
+    <label>Primary executable<input name="image" required value="${esc(c.image)}"></label>
+    <label>Install directories · one per line<textarea class="compact" name="roots" required>${esc(c.roots.join("\n"))}</textarea></label>
+    <label>Other known executables · one per line<textarea class="compact" name="executables">${esc(c.executables.join("\n"))}</textarea></label>
+    <label>Child processes<select name="children">${options(["inherit", "deny"], c.children)}</select></label>
+    <p>New executables under these directories match this role when started through Sillguard. Ordinary direct starts require separate Windows restrictions.</p>`,
+    async (v) => {
+      const next = structuredClone(policy);
+      Object.assign(next.components[selected], {
+        image: v.get("image"),
+        roots: lines(v.get("roots")),
+        executables: lines(v.get("executables")),
+        children: v.get("children"),
+      });
+      await setPolicy(next);
+    },
+  );
+}
+function blocks() {
+  const rows = report?.blocks || [];
+  const controls =
+    btn("loadblocks", "Open report", "file") +
+    (demo ? "" : btn("readblocks", "Read last hour", "blocks", "primary"));
+  $("#page").innerHTML =
+    heading(
+      "Windows blocks",
+      demo
+        ? "Synthetic Windows events for the fictional Atlas suite."
+        : "Review failures recorded by Windows for these executable paths.",
+      controls,
+    ) +
+    `<div class="summary">${icon("blocks")}<div><strong>${rows.length} matching failures</strong><p>${esc(policy.name)} · ${report ? "Past " + esc(report.minutes) + " minutes · Revision " + esc(report.revision) : "No report loaded"}</p></div>${badge("Read only", "audit")}</div>
+  <div class="toolbar"><h2>Security event log</h2>${btn("policy", "Permissions", "arrow", "quiet")}</div>` +
+    table(
+      ["UTC / event", "Component", "Windows decision", "Resource or peer", ""],
+      rows.map(
+        (r, i) => `
+    <tr><td><b>${esc(String(r.timeUtc).slice(11, 19))}</b><small>${esc(String(r.timeUtc).slice(0, 10))} · #${esc(r.eventId)}</small></td>
+    <td>${esc(r.component)}<small>${esc(r.attribution)}</small></td>
+    <td>${badge(r.operation, "warn")}<small>${esc(String(r.image).split("\\").pop())} · PID ${esc(r.processId)}</small></td>
+    <td class="path">${esc(r.target)}<small>${r.filterId ? "Filter " + esc(r.filterId) : "Record " + esc(r.recordId)}</small></td><td>${btn("inspect-" + i, "Inspect")}</td></tr>`,
+      ),
+      "No matching Windows failures in this report. Check log access, auditing and retention.",
+    ) +
+    `<p class="hint">${report?.truncated ? "Results truncated. Shorten the query window. " : ""}A path match identifies a possible component. The event alone cannot prove its SID or the rule responsible.</p>`;
+}
 function learning() {
   const missing = findings.filter((f) => f.decision === "deny").length;
   $("#page").innerHTML =
     heading(
       "Learning",
-      "Review observed requests before adding individual rules.",
+      "Review requests before changing permissions. See Windows blocks for recorded failures.",
       btn("import", "Load evidence", "file") +
         (demo ? "" : btn("learn", "Sample TCP", "pulse", "primary")),
     ) +
@@ -295,17 +361,26 @@ function review() {
       esc(policy.name) + " &nbsp; · &nbsp; Revision " + policy.revision,
       btn("policy", "Edit permissions", "edit"),
     ) +
-    `<div class="summary">${icon("shield")}<div><strong>${policy.mode === "audit" ? "Audit revision only" : plan.canApply ? "Supported launcher policy" : "Enforcement blocked"}</strong>
-  <p>${policy.mode === "audit" ? "Applying this draft records a policy. It does not restrict a running process." : "Only an explicitly launched instance can be isolated."}</p></div></div>
-  <div class="toolbar"><h2>Enforcement gaps</h2>${badge(plan.blockers.length + " items", plan.blockers.length ? "warn" : "ok")}</div>
+    `<div class="summary">${icon("shield")}<div><strong>${policy.mode === "audit" ? "Audit revision only" : plan.canApply ? (policy.mode === "disabled" ? "Remove managed grants" : "Windows folder grants supported") : "Additional Windows setup required"}</strong>
+  <p>${policy.mode === "audit" ? "Applying this draft records a policy. It does not restrict a running process." : policy.mode === "disabled" ? "This restores the original Windows permissions." : "Windows applies folder permissions. Use a managed entry point for the AppContainer identity."}</p></div></div>
+  <div class="toolbar"><h2>Windows identities</h2></div>
+  <article id="identities">
+    <p>Managed desktop starts share the AppContainer SID below. Each service has its own Windows identity.</p>
+    ${plan.identities.map((role) => `<div class="blocker"><b>${esc(role.id)}</b> · ${role.kind === "app" ? "AppContainer" : "Service"}<br><code>${esc(role.sid || role.identity)}</code><br><small>${esc(role.roots.join(" · "))}</small></div>`).join("")}
+  </article>
+  <div class="toolbar"><h2>Unsupported desktop settings</h2>${badge(plan.blockers.length + " items", plan.blockers.length ? "warn" : "ok")}</div>
   <article>${
     plan.blockers
       .slice(0, 12)
       .map((b) => '<div class="blocker">' + esc(b) + "</div>")
       .join("") || "No unsupported rules."
   }${plan.blockers.length > 12 ? "<p>See CLI plan for the complete list.</p>" : ""}</article>
+  <div class="toolbar"><h2>Windows configuration</h2></div>
+  <article><b>Service and network settings · WindowsLab</b>
+  <p>${windowsPlan.blockers.length ? esc(windowsPlan.blockers.length) + " rules or configuration choices still require review." : "The Windows configuration tool can plan these settings. Test only in a disposable environment."}</p>
+  <p>${plan.denyExecuteFor.length ? "Windows will deny execution to " + plan.denyExecuteFor.length + " listed account(s), including launches under those accounts." : "Direct starts outside Sillguard can retain ordinary user access."}</p></article>
   <div class="toolbar"><h2>Administrator approval</h2></div>
-  <article><p>Save the draft and compare the CLI plan with this digest. Run apply from a trusted administrator shell only after review.</p>
+  <article><p>The digest covers the policy JSON. Replacing an executable keeps the same identity. Check the CLI plan before approving it from an administrator shell.</p>
   <pre>sillguard plan ${esc(policy.id)}.json${plan.canApply ? "\nsillguard apply " + esc(policy.id) + ".json --approve " + esc(plan.digest) : ""}</pre><small>SHA-256 &nbsp; ${esc(plan.digest)}</small></article>`;
 }
 function editRule(index, proposal) {
@@ -351,7 +426,9 @@ function editRule(index, proposal) {
     $("#targetHelp").textContent = {
       network:
         "Use one canonical IP address. Check TCP direction independently.",
-      file: "Use an absolute path or work:report.txt for a staged output.",
+      file: "Use an absolute path. Exact file rules are for review only.",
+      folder:
+        "Windows grants access to this directory and inheriting contents. Use a dedicated folder.",
       registry: "Use a hive such as HKCU followed by the exact key.",
       ipc: "Name an exact pipe, interface or broker operation.",
       process: "Use the exact executable path.",
@@ -383,7 +460,14 @@ $("#file").onchange = async (e) => {
   try {
     if (file.size > 2_000_000) throw Error("Choose a file below 2 MB.");
     const text = await file.text();
-    if (loadPolicy) {
+    if (loadPolicy === "blocks") {
+      const parsed = JSON.parse(text);
+      if (parsed.policyId !== policy.id || !Array.isArray(parsed.blocks))
+        throw Error("Choose an events report for this application.");
+      report = parsed;
+      tab = 4;
+      render();
+    } else if (loadPolicy) {
       await setPolicy(text, false, true);
       tab = 1;
       render();
@@ -484,11 +568,15 @@ document.addEventListener("click", async (e) => {
           service ? "Attach service" : "Create audit draft",
           `<p>${esc(proc.image)}</p>
         <label>${service ? "Component" : "Application"} ID<input name="id" required value="${esc(id)}"></label>
+        ${service ? "" : '<label><input class="inline-check" type="checkbox" name="discover"> Include sibling executables and related services</label><p>Scan this install folder and subfolders for a proposed grouping. Review before applying.</p>'}
         <p>${service ? "Add " + esc(service.name) + " to " + esc(policy.name) + "." : "Starting a new policy replaces the current draft and evidence."}</p>`,
           async (data) => {
             const key = data.get("id");
             const item = await api(
-              "enroll/" + n + "/" + encodeURIComponent(key),
+              (data.has("discover") ? "discover/" : "enroll/") +
+                n +
+                "/" +
+                encodeURIComponent(key),
             );
             if (item.components[0].image !== proc.image)
               throw Error("The process changed. Refresh inventory.");
@@ -510,6 +598,51 @@ document.addEventListener("click", async (e) => {
         );
         break;
       }
+      case "scope":
+        editScope();
+        break;
+      case "loadblocks":
+        openFile("blocks");
+        break;
+      case "readblocks": {
+        b.disabled = true;
+        message("Reading the Windows Security log…");
+        const source = policy;
+        const result = await api("blocks/60", policy);
+        if (source === policy) report = result;
+        message("");
+        render();
+        break;
+      }
+      case "inspect": {
+        const item = report.blocks[+n];
+        const candidate = item.candidate;
+        if (candidate)
+          await api("explain", {
+            policy,
+            evidence: [
+              {
+                component: item.component,
+                rule: candidate,
+                source: "Windows Security",
+              },
+            ],
+          });
+        modal(
+          "Windows event " + item.eventId,
+          `<p>${esc(item.timeUtc)} · Record ${esc(item.recordId)}</p><h3>${esc(item.operation)}</h3><pre>${esc(item.image)}\n${esc(item.target)}</pre><p>${esc(item.attribution)}. Confirm which Windows control caused this denial before considering a change. No grant is created automatically.</p>`,
+          () => {
+            if (candidate)
+              setTimeout(
+                () =>
+                  editRule(-1, { rule: candidate, component: item.component }),
+                0,
+              );
+          },
+          candidate ? "Review candidate" : "Close",
+        );
+        break;
+      }
       case "json":
         modal(
           "Edit policy JSON",
@@ -524,7 +657,7 @@ document.addEventListener("click", async (e) => {
           "Policy settings",
           `<label>Application name<input name="name" required value="${esc(policy.name)}"></label>
         <label>Revision<input type="number" name="revision" min="1" required value="${policy.revision}"></label>
-        <label>Mode<select name="mode">${options(["audit", "enforce"], policy.mode)}</select></label>
+        <label>Mode<select name="mode">${options(policy.mode === "disabled" ? ["disabled", "audit", "enforce"] : ["audit", "enforce"], policy.mode)}</select></label>
         <p>Enforce mode requires a supported plan and separate CLI approval.</p>`,
           (v) =>
             setPolicy({
@@ -595,6 +728,7 @@ const fixture = async (name) => (await fetch("demo/" + name + ".json")).json();
   demo = (await api("info")).demo;
   if (demo) {
     inventory = await fixture("inventory");
+    report = await fixture("blocks");
     evidence = await fixture("observations");
     tab = 1;
     await setPolicy(await fixture("policy"), false);

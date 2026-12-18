@@ -42,8 +42,8 @@ void Reject(Action test, string label)
 }
 var id = "lab-" + Guid.NewGuid().ToString("N");
 var exe = Path.GetFullPath(@"artifacts\lab\Probe.exe");
-var app = new Component("main", "app", @"C:\Demo\Probe.exe", new string('B', 64), "0.1", "deny", [], []);
-var p = new Policy(1, id, "Lab probe", 1, "audit", [app]);
+var app = new Component("main", "app", @"C:\Demo\Probe.exe", [@"C:\Demo"], [], "deny", [], []);
+var p = new Policy(2, id, "Lab probe", 1, "audit", [app]);
 var json = Codec.Print(p);
 Check(Codec.Print(Codec.Parse(json)) == json, "canonical round trip");
 Reject(() => Codec.Parse(json.Replace("\"audit\"", "\"ambient\"")), "invalid mode");
@@ -55,9 +55,9 @@ Reject(() => Compiler.Validate(p with { Components = [app with { Image = @"\\ser
 Reject(() => Compiler.ValidateRule(new("network", "outbound", "*.example.com", "tcp", 443)), "hostname");
 Reject(() => Compiler.ValidateRule(new("network", "outbound", "127.1", "tcp", 443)), "noncanonical IP");
 Reject(() => Compiler.ValidateRule(new("network", "outbound", "::1", "tcp", 65536)), "port bounds");
-Reject(() => Compiler.ValidateRule(new("file", "write", "work:con.txt")), "device alias");
+Reject(() => Compiler.ValidateRule(new("file", "write", @"C:\Lab\con.txt")), "device alias");
 var tcp = new Rule("network", "outbound", "192.0.2.1", "tcp", 443);
-var svc = app with { Id = "worker", Kind = "service", ServiceName = "SampleWorker", Rules = [tcp] };
+var svc = app with { Image = @"C:\Worker\server.exe", Roots = [@"C:\Worker"], Id = "worker", Kind = "service", ServiceName = "SampleWorker", Rules = [tcp] };
 var suite = p with { Components = [app, svc] };
 Check(Compiler.Compile(suite).CanApply, "audit service collection");
 Check(!Compiler.Compile(suite with { Mode = "enforce" }).CanApply, "refuse unsupported SCM");
@@ -68,7 +68,7 @@ var filters = Wfp.Plan(networkDraft);
 Check(filters.Length == 6 && filters.Count(x => x.Action == "block") == 4, "WFP deny baselines for connect and accept on both families");
 Check(filters[0].RemotePort == 443 && filters[0].LocalPort == null && filters[1].LocalPort == 5800 &&
     filters[1].Layer == "ALE_AUTH_RECV_ACCEPT_V6", "WFP endpoint direction and address family");
-Reject(() => Wfp.Check(suite), "no package attribution to SCM services");
+Check(Wfp.Plan(suite).Any(x => x.Identity == @"NT SERVICE\SampleWorker"), "use the SCM identity for service plans");
 var now = DateTimeOffset.UtcNow;
 var findings = Compiler.Evaluate(suite, [new("main",tcp,"lab"),new("worker",tcp,"lab",2),new("worker",tcp,"lab"),
     new("worker",tcp with {Access="inbound"},"lab"),new("other",tcp,"lab")], now);
@@ -86,6 +86,28 @@ var csv = """
     """;
 var imported = Discovery.ImportCsv(new StringReader(csv), app, 8);
 Check(imported.Length == 3 && imported[2].Rule.Target == "LabRelay", "CSV quoting, process filter, registry and IPC");
+Check(Paths.Match(p, @"C:\DEMO\sub\new.EXE")?.Id == "main" && Paths.Match(p, @"C:\Demo2\new.exe") == null, "directory boundary and case");
+Reject(() => Compiler.Validate(p with { DenyExecuteFor = ["S-1-1-0"] }), "deny list rejects Everyone");
+Reject(() => Compiler.Validate(p with { Components = [app with { Executables = [@"C:\Other\Tool.exe"] }] }), "unrelated helper path");
+var aclPolicy = p with { Components = [app with { Rules = [new("folder", "read", @"C:\Demo\Data")] }] };
+Check(Compiler.Evaluate(aclPolicy, [new("main", new("file", "read", @"C:\Demo\Data\child.txt"), "test")], now)[0].Decision == "allow", "directory grant evaluation");
+string Event(int number, string fields, string keyword = "0x8010000000000000") => $"""
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System>
+<Provider Name="Microsoft-Windows-Security-Auditing"/><EventID>{number}</EventID><EventRecordID>777</EventRecordID>
+<TimeCreated SystemTime="2026-12-18T13:07:11Z"/><Keywords>{keyword}</Keywords></System>
+<EventData>{fields}</EventData></Event>
+""";
+var networkFields = @"<Data Name='Application'>C:\Demo\new.exe</Data><Data Name='Direction'>%%14593</Data><Data Name='Protocol'>6</Data><Data Name='DestPort'>443</Data><Data Name='DestAddress'>192.0.2.1</Data>";
+var eventRow = WindowsEvents.Parse(p, Event(5157, networkFields));
+Check(eventRow?.Candidate == tcp && eventRow.Attribution == "Directory match", "Windows outbound block evidence");
+var inbound = WindowsEvents.Parse(p, Event(5152, networkFields.Replace("14593", "14592") + "<Data Name='SourceAddress'>192.0.2.2</Data>"));
+Check(inbound?.Candidate == (tcp with { Access = "inbound", Target = "192.0.2.2" }), "inbound uses peer IP and local port");
+var fields = @"<Data Name='ProcessName'>C:\Demo\Probe.exe</Data><Data Name='ObjectType'>File</Data><Data Name='ObjectName'>C:\Private\a.txt</Data><Data Name='AccessMask'>0x2</Data>";
+Check(WindowsEvents.Parse(p, Event(4656, fields))?.Target == @"C:\Private\a.txt" && WindowsEvents.Parse(p, Event(4656, fields, "0x8020000000000000")) == null, "only failure audits count");
+Check(WindowsEvents.Parse(p, Event(5157, networkFields.Replace("Demo", "Demo2"))) == null, "unrelated event excluded");
+Check(Compiler.Compile(Codec.Parse(File.ReadAllText(@"samples\note.json"))).CanApply, "sample desktop policy");
+var example = Codec.Parse(File.ReadAllText(@"windows-lab\sample.json"));
+Check(!Compiler.Compile(example).CanApply && Compiler.Compile(example, true).CanApply, "separate service configuration plan");
 var tmp = Directory.CreateTempSubdirectory("Sillguard-");
 try
 {
@@ -111,8 +133,10 @@ try
         var enrolled = Discovery.Enroll(id, exe);
         if (args.Length == 2)
         {
-            var result = Wfp.Check(enrolled with { Components = [enrolled.Components[0] with { Rules = networkDraft.Components[0].Rules }] });
-            Check(Codec.Print(result).Contains("\"committed\": false"), "Windows accepted and discarded six synthetic WFP filters");
+            var preflight = Wfp.Check(enrolled with { Components = [enrolled.Components[0] with { Rules = networkDraft.Components[0].Rules }] });
+            Wfp.Preflight(Wfp.Plan(networkDraft).Select(r => r with { Identity = "S-1-5-80-10000001-10000002-10000003-10000004-10000005" }).ToArray());
+            Check(true, "Windows accepted then discarded six synthetic service SID filters");
+            Check(Codec.Print(preflight).Contains("\"committed\": false"), "Windows accepted and discarded six synthetic WFP filters");
         }
         using (var echo = new TcpListener(IPAddress.Loopback, 0))
         {
@@ -125,31 +149,53 @@ try
             var peers = Discovery.Learn(test, "main", Environment.ProcessId, 1);
             Check(peers.Any(x => x.Rule.Target == "127.0.0.1" && x.Rule.Port == target && x.Count > 0), "read-only learning sees synthetic TCP peer");
         }
-        var note = Discovery.Enroll("note-" + Guid.NewGuid().ToString("N"), Path.GetFullPath(@"artifacts\lab\Note.exe"));
-        var writer = note with { Mode = "enforce", Components = [note.Components[0] with { Rules = [new("file", "write", "work:note.txt")] }] };
-        if (new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
-        {
-            var testStore = new Store(Path.Combine(tmp.FullName, "NotePolicies"));
-            testStore.Apply(writer, Codec.Digest(writer));
-            writer = testStore.Load(writer.Id);
-        }
-        foreach (var allowed in new[] { true, false })
-        {
-            var config = allowed ? writer : note with { Mode = "enforce" };
-            var result = Isolation.Launch(config, 10, (_, _) => "");
-            try
-            {
-                var output = Path.Combine(result.Directory, "note.txt");
-                if (allowed)
-                    Check(result.ExitCode == 0 && File.ReadAllText(output).StartsWith("Hello from"), "Note writes approved workspace file");
-                else Check(result.ExitCode == 3 && !File.Exists(output), "Note cannot create unapproved file");
-            }
-            finally { Directory.Delete(result.Directory, true); }
-        }
-        var component = enrolled.Components[0] with { Rules = [new("file", "write", "work:report.txt")] };
-        var launch = enrolled with { Mode = "enforce", Components = [component] };
-        Reject(() => Isolation.Run(enrolled, 5), "audit policy never launches");
-        Reject(() => Store.VerifiedImage(component with { Sha256 = new string('0', 64) }), "replaced binary");
+        string bin = Directory.CreateDirectory(Path.Combine(tmp.FullName, "Bin")).FullName;
+        string data = Directory.CreateDirectory(Path.Combine(tmp.FullName, "Data")).FullName;
+        string secret = Directory.CreateDirectory(Path.Combine(tmp.FullName, "Private")).FullName;
+        var installed = Path.Combine(bin, "app.exe");
+        File.Copy(Path.GetFullPath(@"artifacts\lab\Note.exe"), installed);
+        File.WriteAllText(Path.Combine(secret, "private.txt"), "synthetic secret");
+        File.WriteAllText(Path.Combine(secret, "policy.json"), "synthetic policy");
+        string Descriptor(string folder) => new DirectoryInfo(folder).GetAccessControl().GetSecurityDescriptorSddlForm(System.Security.AccessControl.AccessControlSections.Access);
+        var originalData = Descriptor(data);
+        var originalBin = Descriptor(bin);
+        var installedPolicy = Discovery.Enroll("test-" + Guid.NewGuid().ToString("N"), installed);
+        var testStore = new Store(Path.Combine(tmp.FullName, "InPlace"));
+        var role = installedPolicy.Components.Single() with { Rules = [new("folder", "write", data), new("folder", "execute", data)] };
+        var writer = installedPolicy with { Mode = "enforce", Components = [role] };
+        Reject(() => Isolation.Launch(installedPolicy, 4, null), "audit policy never launches");
+        testStore.Apply(writer, Codec.Digest(writer));
+        Check(Descriptor(data) != originalData && Descriptor(bin) != originalBin, "apply writes Windows folder ACLs");
+        var links = Shortcuts.Create(testStore, writer.Id, Path.Combine(tmp.FullName, "Entries"), Environment.ProcessPath!);
+        Check(links.Length == 1 && File.Exists(links[0]), "Windows created a new managed shortcut without modifying existing shortcuts");
+        var report = Path.Combine(data, "note.txt");
+        var result = Isolation.Launch(writer, 10, (_, _) => "");
+        Check(result.Directory == bin && result.ExitCode == 0 && File.ReadAllText(report).StartsWith("Hello from"), "Note runs from its existing path and writes an approved file. Exit " + result.ExitCode);
+        var extra = Path.Combine(bin, "new-helper.exe");
+        File.Copy(installed, extra);
+        var detected = Discovery.Discover("fixture", installed, new Inventory(now, [], [new("FixtureWorker", "Worker", "Stopped", "LocalService", 0, false, extra)], []));
+        Check(detected.Components.Length == 2 && Paths.Match(detected, extra)?.ServiceName == "FixtureWorker" &&
+            Paths.Match(detected, Path.Combine(bin, "unlisted.exe"))?.Id == "main", "same-directory desktop and service roles");
+        Check(Discovery.ServiceImage("\"" + extra + "\" --argument") == extra && Discovery.ServiceImage(@"C:\Program Files\App.exe --argument") == null, "omit SCM arguments and ambiguous paths");
+        var helper = Isolation.Launch(writer, 10, (_, _) => "", extra);
+        Check(helper.ExitCode == 0 && helper.PackageSid == result.PackageSid, "new executable discovered by directory shares package SID");
+        Reject(() => Isolation.Launch(writer, 5, (_, _) => "", Path.Combine(secret, "unrelated.exe")), "outside root refused");
+        var noWrite = writer with { Revision = 2, Components = [role with { Rules = [] }] };
+        testStore.Apply(noWrite, Codec.Digest(noWrite));
+        Check(Descriptor(data) == originalData && Isolation.Launch(noWrite, 5, (_, _) => "").ExitCode == 3, "revision revokes write");
+        var restored = testStore.Rollback(writer.Id, 1);
+        testStore.Apply(restored, Codec.Digest(restored));
+        Check(Isolation.Launch(restored, 5, (_, _) => "").ExitCode == 0, "rollback restores actual file access");
+        File.Delete(installed);
+        File.Copy(Path.GetFullPath(@"artifacts\lab\Tree.exe"), installed);
+        var tree = Isolation.Launch(restored, 20, (_, _) => "");
+        Check(tree.PackageSid == result.PackageSid && tree.ExitCode == 0 && File.Exists(Path.Combine(data, "child.exe")),
+            "replaced EXE, new helper and grandchild under same SID with private read denied. Exit " + tree.ExitCode);
+        var deny = restored with { Revision = 4, Components = [role with { Children = "deny" }] };
+        testStore.Apply(deny, Codec.Digest(deny));
+        File.Delete(installed);
+        File.Copy(exe, installed);
+        var launch = deny;
         string pipeName = @"LOCAL\Sillguard-" + Guid.NewGuid().ToString("N");
         using var relay = Process.Start(new ProcessStartInfo(Environment.ProcessPath!)
         {
@@ -163,19 +209,10 @@ try
         {
             var port = int.Parse((await relay.StandardOutput.ReadLineAsync())!);
             string argument = $@"#{port}#\\.\pipe\{pipeName}";
-            void Files(string dir)
-            {
-                File.WriteAllText(Path.Combine(dir, "private.txt"), "synthetic secret");
-                File.WriteAllText(Path.Combine(dir, "policy.json"), Codec.Print(launch));
-            }
-            string control = Path.Combine(tmp.FullName, "app.exe");
-            File.Copy(exe, control);
-            File.WriteAllText(Path.Combine(tmp.FullName, "report.txt"), "");
-            Files(tmp.FullName);
-            using var baseline = Process.Start(new ProcessStartInfo(control, argument)
+            using var baseline = Process.Start(new ProcessStartInfo(installed, argument)
             {
                 UseShellExecute = false,
-                WorkingDirectory = tmp.FullName,
+                WorkingDirectory = bin,
                 CreateNoWindow = true
             })!;
             await baseline.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(12));
@@ -183,24 +220,42 @@ try
             Check(baseline.ExitCode == 383, "control can reach all eight synthetic resources");
             await relay.StandardInput.WriteLineAsync("next");
             Check(await relay.StandardOutput.ReadLineAsync() == "ready", "local relay alive");
-            string? runDir = null;
-            try
-            {
-                var run = Isolation.Launch(launch, 32, (dir, sid) => { runDir = dir; Files(dir); return argument; });
-                Console.WriteLine($"AppContainer mask = {run.ExitCode}");
-                Check((run.ExitCode & 1) == 1, "staged image read");
-                Check((run.ExitCode & 2) == 2 && File.ReadAllText(Path.Combine(run.Directory, "report.txt")) == "probe", "low integrity output");
-                Check((run.ExitCode & 12) == 0, "private read and write denied");
-                Check((run.ExitCode & 16) == 0, "policy write denied");
-                Check((run.ExitCode & 32) == 0, "child denied");
-                Check((run.ExitCode & 64) == 0 && (run.ExitCode & 128) == 0, "loopback TCP denied");
-                Check((run.ExitCode & 256) == 0, "unapproved relay denied");
-                Check(run.ExitCode == 3, "exact outcome");
-            }
-            finally
-            {
-                if (runDir != null) Directory.Delete(runDir, true);
-            }
+            var run = Isolation.Launch(launch, 32, (_, _) => argument);
+            Console.WriteLine($"AppContainer mask = {run.ExitCode}");
+            Check((run.ExitCode & 1) == 1, "original image read");
+            Check((run.ExitCode & 2) == 2 && File.ReadAllText(Path.Combine(data, "report.txt")) == "probe", "low integrity output");
+            Check((run.ExitCode & 12) == 0, "private read and write denied");
+            Check((run.ExitCode & 16) == 0, "policy write denied");
+            Check((run.ExitCode & 32) == 0, "child denied");
+            Check((run.ExitCode & 64) == 0 && (run.ExitCode & 128) == 0, "loopback TCP denied");
+            Check((run.ExitCode & 256) == 0, "unapproved relay denied");
+            Check(run.ExitCode == 3, "exact outcome");
+            var off = testStore.Disable(writer.Id);
+            testStore.Apply(off, Codec.Digest(off));
+            Check(Descriptor(bin) == originalBin && Descriptor(data) == originalData, "disable restores original DACLs");
+            Reject(() => testStore.Run(writer.Id, 5), "disabled policy cannot start a managed process");
+            var guarded = writer with { Revision = 6, DenyExecuteFor = [WindowsIdentity.GetCurrent().User!.Value] };
+            testStore.Apply(guarded, Codec.Digest(guarded));
+            bool blocked = false;
+            try { using var direct = Process.Start(new ProcessStartInfo(installed) { UseShellExecute = false, CreateNoWindow = true }); direct!.WaitForExit(); }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 5) { blocked = true; }
+            Check(blocked, "Windows refuses direct execution for the specified account");
+            var unguarded = testStore.Disable(writer.Id);
+            testStore.Apply(unguarded, Codec.Digest(unguarded));
+            using var allowed = Process.Start(new ProcessStartInfo(installed) { UseShellExecute = false, CreateNoWindow = true });
+            allowed!.WaitForExit();
+            Check(allowed.ExitCode == 0 && Descriptor(bin) == originalBin, "disable restores direct execution");
+            var interrupted = writer with { Revision = 8 };
+            Reject(() => testStore.Apply(interrupted, Codec.Digest(interrupted), new TestFailure()), "adapter verification failure");
+            Check(testStore.Head(writer.Id) == 7 && Descriptor(bin) == originalBin && Descriptor(data) == originalData, "failed change restores Windows ACLs without a new revision");
+            Reject(() => testStore.Apply(interrupted, Codec.Digest(interrupted), new TestFailure(true)), "failed reversal leaves a recovery journal");
+            Reject(() => testStore.Status(writer.Id), "pending journal blocks ordinary status");
+            Reject(() => testStore.Recover(writer.Id), "recovery needs the original configuration tool");
+            var retry = new TestFailure();
+            testStore.Recover(writer.Id, retry);
+            testStore.Status(writer.Id);
+            Check(retry.Reversed && testStore.Head(writer.Id) == 7 && Descriptor(bin) == originalBin &&
+                Descriptor(data) == originalData, "recovery retries reversal and preserves the last approved revision");
         }
         finally
         {
@@ -211,3 +266,16 @@ try
 }
 finally { tmp.Delete(true); }
 Console.WriteLine($"{passed} checks passed.");
+
+sealed class TestFailure(bool failReversal = false) : IWindowsAdapter
+{
+    public string Name => "failure-fixture";
+    public string Prepare(Policy? previous, string? settings, Policy? next) => "fixture";
+    public bool Reversed { get; private set; }
+    public void Change(Policy? previous, Policy? next, string settings, bool reverse)
+    {
+        if (reverse && failReversal) throw new InvalidOperationException("Synthetic rollback failure");
+        Reversed = reverse;
+    }
+    public void Verify(Policy policy, string settings) => throw new InvalidOperationException("Synthetic verification failure");
+}

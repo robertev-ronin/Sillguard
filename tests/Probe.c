@@ -36,14 +36,14 @@ void entry(void) {
     char head[2];
     if (h!=INVALID && ReadFile(h,head,2,&n,0) && n==2 && head[0]=='M' && head[1]=='Z') result|=1;
     if (h!=INVALID) CloseHandle(h);
-    h=CreateFileW(L"report.txt",2,7,0,3,0,0);
+    h=CreateFileW(L"..\\Data\\report.txt",2,7,0,2,0,0);
     if (h!=INVALID && WriteFile(h,"probe",5,&n,0) && n==5) result|=2;
     if (h!=INVALID) CloseHandle(h);
-    h=CreateFileW(L"private.txt",0x80000000,7,0,3,0,0);
+    h=CreateFileW(L"..\\Private\\private.txt",0x80000000,7,0,3,0,0);
     if (h!=INVALID) {result|=4; CloseHandle(h);}
-    h=CreateFileW(L"private.txt",2,7,0,3,0,0);
+    h=CreateFileW(L"..\\Private\\private.txt",2,7,0,3,0,0);
     if (h!=INVALID) {result|=8; CloseHandle(h);}
-    h=CreateFileW(L"policy.json",2,7,0,3,0,0);
+    h=CreateFileW(L"..\\Private\\policy.json",2,7,0,3,0,0);
     if (h!=INVALID) {result|=16; CloseHandle(h);}
     startup[0]=104;
     if (CreateProcessW(L".\\app.exe",0,0,0,0,0x08000000,0,0,startup,pi)) {

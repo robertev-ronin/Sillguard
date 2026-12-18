@@ -37,6 +37,11 @@ let browser;
     404,
   );
   assert.equal(
+    (await fetch(origin + "/api/blocks/60", { method: "POST", headers }))
+      .status,
+    404,
+  );
+  assert.equal(
     (
       await fetch(origin + "/api/info", {
         method: "POST",
@@ -81,6 +86,13 @@ let browser;
   if (!(await page.locator("h1").count()))
     throw Error(await page.locator("#notice").innerText());
   await shot("permissions");
+  await click('[data-action="scope"]');
+  await shot("scope");
+  await click("#cancel");
+  await click('[data-tab="4"]');
+  await shot("blocks");
+  await click('[data-action="inspect-0"]');
+  await click("#cancel");
   await click('[data-tab="2"]');
   await click("#theme");
   await shot("learning");
@@ -102,6 +114,9 @@ let browser;
   await page.fill("#query", "updater");
   assert.equal(await page.locator("tbody tr").count(), 1);
   await click('[data-tab="3"]');
+  const identities = await page.locator("#identities code").allTextContents();
+  assert.match(identities[0], /^S-1-15-2-/);
+  assert.ok(identities.includes("NT SERVICE\\AtlasUpdater"));
   await shot("review");
   await page.setViewportSize({ width: 390, height: 844 });
   await click('[data-tab="1"]');
@@ -120,7 +135,7 @@ let browser;
   await page.waitForSelector("dialog", { state: "hidden" });
   assert.equal(await page.locator("tbody tr").count(), 3);
   await click("#theme");
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     await click('[data-tab="' + i + '"]');
     assert.equal(
       await page.evaluate(
@@ -176,7 +191,7 @@ let browser;
   fs.writeFileSync("src/wwwroot/mark.ico", Buffer.concat([ico, ...frames]));
   fs.writeFileSync("docs/mark.png", frames.at(-1));
   console.log(
-    "PASS Studio session checks, policy editing, evidence review, responsive themes and export. Five screenshots saved.",
+    "PASS Studio session checks, policy editing, evidence review, responsive themes and export. Seven screenshots saved.",
   );
 })()
   .catch((e) => {

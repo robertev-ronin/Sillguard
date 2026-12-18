@@ -56,7 +56,7 @@ internal static class Studio
         app.MapPost("/api/plan", async (HttpRequest req) =>
         {
             var p = Codec.Parse(await Body(req));
-            return Results.Json(new { policy = p, plan = Compiler.Compile(p) }, Codec.Json);
+            return Results.Json(new { policy = p, plan = Compiler.Compile(p), windows = Compiler.Compile(p, true) }, Codec.Json);
         });
         app.MapPost("/api/explain", async (HttpRequest req) =>
         {
@@ -65,7 +65,14 @@ internal static class Studio
         });
         if (!demo)
         {
+            app.MapPost("/api/blocks/{minutes:int}", async (int minutes, HttpRequest req) =>
+                Results.Json(WindowsEvents.Read(Codec.Parse(await Body(req)), minutes), Codec.Json));
             app.MapPost("/api/scan", () => Results.Json(Discovery.Scan(), Codec.Json));
+            app.MapPost("/api/discover/{pid:int}/{id}", (int pid, string id) =>
+            {
+                using var process = System.Diagnostics.Process.GetProcessById(pid);
+                return Results.Json(Discovery.Discover(id, process.MainModule?.FileName ?? throw new InvalidDataException("Unavailable image.")), Codec.Json);
+            });
             app.MapPost("/api/enroll/{pid:int}/{id}", (int pid, string id) =>
             {
                 using var process = System.Diagnostics.Process.GetProcessById(pid);

@@ -1,72 +1,89 @@
-# Application policy v1
+# Application policy schema 2
 
-A policy belongs to one application suite. It has one main executable and zero or more separately named services. A service receives only the rules on its own component. A helper is a separate subject, even when its binary lives beside the main application.
+A role describes which installed entry points belong to an application and what their Windows identity may access. An updated executable uses the existing role at its next managed start. Policies contain no executable version, publisher, signature requirement or binary checksum.
 
-The [schema](../schema/policy.v1.json) supports editor validation. The CLI adds Windows path, resource, ID uniqueness, protocol, duplicate-key, duplicate-grant and enforcement checks. Unknown properties are errors. Use the [complete audit example](../src/wwwroot/demo/policy.json) and [evidence array](../src/wwwroot/demo/observations.json) or the corresponding files under `wwwroot/demo` in a release.
+Use [the schema](../schema/policy.v2.json) with an editor. Sillguard adds semantic and operating-system checks. See [the fictional Atlas policy](../src/wwwroot/demo/policy.json) and [the WindowsLab example](../windows-lab/sample.json).
 
-## Top-level fields
-
-| Field | Meaning |
-| --- | --- |
-| `schema` | Integer 1 |
-| `id` | Stable application ID. Start with a lowercase letter, then use lowercase letters, digits or hyphens. Maximum 48 characters. Avoid Windows device names. |
-| `name` | Display name, up to 100 characters |
-| `revision` | Positive integer. The store starts at 1 and accepts the next consecutive revision. |
-| `mode` | `audit` for evaluation and recording, `enforce` for the supported launcher profile |
-| `components` | 1–64 components, one of kind `app` |
-
-## Component identity
-
-Each component has a unique `id`, a `kind` of `app` or `service`, an absolute local EXE `image`, a 64-hex-digit `sha256`, and a descriptive `version`. A service needs its exact, unique SCM `serviceName`. The launcher rechecks the hash. Version is informational. Publisher trust and Authenticode checks remain separate administrator responsibilities.
-
-The pair of application and component IDs determines a stable AppContainer profile name. Changing a display label preserves identity. Renaming an ID creates a new identity. Do not reuse a retired ID for unrelated software. Service profile names describe proposed identities only. They do not establish a live SCM-to-package mapping.
-
-`children` can model `deny` or `inherit`. The launcher accepts only `deny`. The `privileges` array contains Windows privilege names such as `SeBackupPrivilege` for review. The supported launcher profile requires an empty list.
-
-## Resource rules
-
-Every element of `rules` has `kind`, `access` and `target`. Targets are exact strings. The simulator performs case-sensitive equality, with no directory expansion, wildcard matching, alias resolution or implicit service inheritance. Match the observed spelling. Rule order has no effect. A component may contain at most 1,024 distinct rules.
-
-| Kind | Access | Exact target | Launcher treatment |
-| --- | --- | --- | --- |
-| file | read, write, execute | Absolute local path or supported staged output | Only read of the pinned image and write to a precreated workspace output |
-| registry | read, write | Key or value path beginning with HKCU, HKLM, HKCR, HKU or HKCC | Audit |
-| process | start | Absolute local image path | Audit |
-| network | inbound, outbound | Canonical IPv4 or IPv6 peer with lowercase `protocol` tcp or udp and `port` 1–65535 | Audit and WFP preflight |
-| ipc | pipe, rpc, com, broker | Pipe name, specific interface or operation name | Audit |
-
-On outbound rules, port means remote destination. On inbound rules, port means local listener. A shared IP address cannot authenticate a particular HTTPS hostname. Wildcards, hostnames, scoped IPv6 and unspecified addresses are rejected. No rule silently grants DNS.
-
-`work:note.txt` means the individual file `note.txt` in the new run directory. The stem starts with a lowercase letter and contains at most 32 lowercase letters, digits, underscores or hyphens. Only `.txt` is accepted. The launcher creates it before launch, grants write data, append, attribute read and synchronization, and sets its mandatory label to low. No directory write, delete, write-back or access to a similarly named user file is granted.
-
-An optional `expiresUtc` records an instant. Supply an ISO 8601 UTC timestamp with a trailing Z. The simulator denies at and after that instant. Every time-limited rule blocks enforce mode because this version cannot revoke a live grant.
+## Example with three desktop programs and a service
 
 ```json
 {
-  "kind": "network",
-  "access": "outbound",
-  "target": "192.0.2.20",
-  "protocol": "tcp",
-  "port": 443,
-  "expiresUtc": "2030-01-02T12:00:00Z"
+  "schema": 2,
+  "id": "editor",
+  "name": "Example Editor",
+  "revision": 1,
+  "mode": "audit",
+  "components": [
+    {
+      "id": "main",
+      "kind": "app",
+      "image": "C:\\Apps\\Editor\\Editor.exe",
+      "roots": ["C:\\Apps\\Editor"],
+      "executables": ["C:\\Apps\\Editor\\Render.exe", "C:\\Apps\\Editor\\Export.exe"],
+      "children": "inherit",
+      "privileges": [],
+      "rules": [
+        {"kind":"folder","access":"read","target":"C:\\Users\\Demo\\Documents\\Artwork"},
+        {"kind":"folder","access":"write","target":"C:\\Users\\Demo\\Documents\\Artwork"}
+      ]
+    },
+    {
+      "id": "updates",
+      "kind": "service",
+      "serviceName": "EditorUpdates",
+      "image": "C:\\Apps\\Editor\\Updates.exe",
+      "roots": ["C:\\Apps\\Editor"],
+      "executables": [],
+      "children": "inherit",
+      "privileges": [],
+      "rules": [
+        {"kind":"folder","access":"write","target":"C:\\Apps\\Editor"},
+        {"kind":"network","access":"outbound","target":"192.0.2.20","protocol":"tcp","port":443}
+      ]
+    }
+  ]
 }
 ```
 
-## Evidence and decisions
+This audit draft uses a documentation-only IP address. The updater has an independent service identity. Sharing the installation directory does not confer the service's network permissions on the desktop programs.
 
-```json
-[
-  {
-    "component": "main",
-    "rule": { "kind": "ipc", "access": "pipe", "target": "Atlas.Indexer" },
-    "source": "procmon-csv",
-    "count": 6
-  }
-]
-```
+## Identity and scope
 
-Observations cannot specify expiry. Counts must be positive. Repeated observations group by component and rule. `explain` reports the total, rule, component, allow or deny decision and matching reason. Sources are untrusted provenance labels. The evaluator checks explicit requests only. It cannot predict every Windows default, inherited ACL or indirect delegation. The executable and its minimum bootstrap access are implicit launcher requirements.
+| Field | Meaning |
+| --- | --- |
+| `schema` | Integer 2 identifies the policy format |
+| `id` | Stable suite ID. Start with a lowercase letter and use up to 48 lowercase letters, digits or hyphens. |
+| `name` | Display name of up to 100 characters |
+| `revision` | Consecutive policy revision starting at 1 |
+| `mode` | `audit`, `enforce` or `disabled`. Use the disable command to prepare removal. |
+| `components` | One desktop role and up to 63 service roles |
+| `denyExecuteFor` | Optional list of up to 32 explicit local or domain account SIDs. Review [direct-start limitations](architecture.md) first. |
 
-## Approval fingerprint
+Each component has an `id`, `kind`, primary `image`, 1–32 install `roots`, up to 256 additional `executables`, `children`, `privileges` and `rules`. Use the actual Windows service name for `serviceName`. Extra privilege requests are review-only.
 
-`plan` hashes UTF-8 bytes of the CLI's normalized, indented policy serialization. Field order and whitespace in an input file are normalized. Array order affects the digest. A raw file checksum can differ. `apply` recomputes the digest, requires an exact uppercase match, checks supported mode, verifies the EXE for enforce revisions and refuses stale revision numbers. Store metadata records the approval time and administrator SID separately from the reviewed content.
+An exact registered image takes precedence. Roles may share an identical directory. A new executable under that shared root resolves to the desktop role if present. An ambiguous service-only match is refused. A registered service path cannot start through the desktop command. A managed child does not acquire the updater's permissions by choosing its filename. It may run from a writable location outside the roots when Windows grants execution. A separate `run` command requires a registered root.
+
+Each root grants read and execute to its role. Use absolute paths on local fixed NTFS volumes. Keep grant directories identical or disjoint, with at most 256 distinct directories in one deployment. Windows, controller, store and broad special folders are excluded. Reparse points and overlap between active policies are refused.
+
+## Grants
+
+| Kind | Access | Behavior |
+| --- | --- | --- |
+| `folder` | `read` | Directory and inheriting contents |
+| `folder` | `write` | Write and create, including permission to delete children. Use narrowly scoped directories. |
+| `folder` | `execute` | Read and execute. Grant alongside write only when the role needs to create runnable helpers. |
+| `network` | `outbound` or `inbound` | Canonical IPv4 or IPv6 peer, lowercase `tcp` or `udp` and port 1–65535. WindowsLab only. |
+| `file` | `read`, `write` or `execute` | Exact path for review |
+| `registry` | `read` or `write` | Exact hive and key or value for review |
+| `process` | `start` | Exact path for review. Actual child creation uses `children`. |
+| `ipc` | `pipe`, `com`, `rpc` or `broker` | Exact interface name or operation for review |
+
+For outbound traffic the port is the remote destination. For inbound traffic it is the local listener. An optional `expiresUtc` is an ISO 8601 timestamp. Timed grants expire in simulation and block active application because live revocation is unavailable.
+
+`explain` groups positive observation counts by component and rule. It checks explicit permissions and directory coverage for observed file access. The result does not calculate all inherited Windows grants, implicit system access or every ACL right. Inspect [actual Windows failures](monitoring.md) separately.
+
+## Approvals and migration
+
+`plan` computes a SHA-256 digest of the normalized policy JSON for approval. Array order matters. The digest protects the reviewed instructions. It does not measure an EXE.
+
+Older policies have a different scope. The v2 store is separate. Start a new draft with `discover`, check its grouping and replace old staged-output references with actual data folders. Prior records remain available to the previous tool.

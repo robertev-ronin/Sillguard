@@ -7,7 +7,7 @@
       "services": [],
       "peers": [
         {
-          "address": "192.0.2.20",
+          "address": "203.0.113.8",
           "port": 443
         }
       ]

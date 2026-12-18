@@ -2,13 +2,12 @@ using System.Diagnostics;
 using System.Management;
 using System.Net;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.ComponentModel;
 using Microsoft.VisualBasic.FileIO;
 
 namespace Sillguard;
 
-public record ServiceInfo(string Name, string DisplayName, string State, string Account, int Pid, bool Shared);
+public record ServiceInfo(string Name, string DisplayName, string State, string Account, int Pid, bool Shared, string? Image = null);
 public record Endpoint(int Pid, string Address, int Port);
 public record ProcessInfo(int Pid, string Name, string? Image, ServiceInfo[] Services, Endpoint[] Peers);
 public record Inventory(DateTimeOffset AtUtc, ProcessInfo[] Processes, ServiceInfo[] Stopped, string[] Warnings);
@@ -22,12 +21,12 @@ public static class Discovery
         List<Endpoint> peers = [];
         try
         {
-            using var query = new ManagementObjectSearcher("SELECT Name,DisplayName,State,StartName,ProcessId,ServiceType FROM Win32_Service");
+            using var query = new ManagementObjectSearcher("SELECT Name,DisplayName,State,StartName,ProcessId,ServiceType,PathName FROM Win32_Service");
             using var rows = query.Get();
             foreach (ManagementObject row in rows)
                 using (row)
                     services.Add(new($"{row["Name"]}", $"{row["DisplayName"]}", $"{row["State"]}", $"{row["StartName"]}",
-                        Convert.ToInt32(row["ProcessId"]), $"{row["ServiceType"]}".Contains("Share", StringComparison.OrdinalIgnoreCase)));
+                        Convert.ToInt32(row["ProcessId"]), $"{row["ServiceType"]}".Contains("Share", StringComparison.OrdinalIgnoreCase), ServiceImage(row["PathName"] as string)));
         }
         catch (Exception ex) when (ex is ManagementException or UnauthorizedAccessException or COMException)
         {
@@ -55,16 +54,71 @@ public static class Discovery
             services.Where(s => s.Pid == 0).ToArray(), warnings.ToArray());
     }
 
+    // Do not expose service arguments. An ambiguous unquoted path is never guessed.
+    internal static string? ServiceImage(string? command)
+    {
+        if (string.IsNullOrWhiteSpace(command)) return null;
+        var text = Environment.ExpandEnvironmentVariables(command.Trim());
+        if (text.StartsWith('"'))
+        {
+            int end = text.IndexOf('"', 1);
+            if (end < 2) return null;
+            text = text[1..end];
+        }
+        else text = text.Split([' ', '\t'], 2)[0];
+        return Compiler.LocalPath(text) && text.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? text : null;
+    }
+
+    public static Policy Discover(string id, string image, Inventory? inventory = null)
+    {
+        var draft = Enroll(id, image);
+        var main = draft.Components.Single();
+        string root = main.Roots.Single();
+        Paths.CheckFolder(root, Store.MachineRoot);
+        using var guard = Paths.Open(root, true);
+        var scan = inventory ?? Scan();
+        if (scan.Warnings.Any(w => w.StartsWith("Service inventory"))) throw new InvalidOperationException("Service inventory unavailable. Use new and associate components explicitly.");
+        var candidates = scan.Processes.SelectMany(x => x.Services).Concat(scan.Stopped)
+            .Where(s => s.Image != null && Paths.Below(s.Image, root)).ToArray();
+        List<string> related = [];
+        List<Component> services = [];
+        var options = new System.IO.EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+            IgnoreInaccessible = false,
+            MaxRecursionDepth = 16
+        };
+        foreach (var file in Directory.EnumerateFiles(root, "*.exe", options).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+            var svc = candidates.Where(s => file.Equals(s.Image, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (svc.Length > 1 || svc.Any(s => s.Shared)) throw new InvalidDataException("A shared service image needs manual review.");
+            if (file.Equals(main.Image, StringComparison.OrdinalIgnoreCase))
+            {
+                if (svc.Length != 0) throw new InvalidDataException("Select the desktop application as the primary executable.");
+                continue;
+            }
+            if (svc.Length == 0) related.Add(file);
+            else
+            {
+                string componentId = "svc-" + Codec.Hash(svc[0].Name.ToUpperInvariant())[..12].ToLowerInvariant();
+                services.Add(new(componentId, "service", file, [root], [], "inherit", [], [], svc[0].Name));
+            }
+            if (related.Count > 256 || services.Count > 63) throw new InvalidDataException("Too many entries. Select a narrower folder.");
+        }
+        var result = draft with { Components = [main with { Executables = related.ToArray() }, .. services] };
+        Compiler.Validate(result);
+        return result;
+    }
+
     public static Policy Enroll(string id, string image)
     {
         Compiler.CheckId(id);
         image = Path.GetFullPath(image);
-        using var stream = OpenLocal(image);
-        var hash = Convert.ToHexString(SHA256.HashData(stream));
-        var version = FileVersionInfo.GetVersionInfo(image).FileVersion;
-        var c = new Component("main", "app", image, hash, string.IsNullOrWhiteSpace(version) ? "unversioned" : version,
-            "deny", [], []);
-        var p = new Policy(1, id, Path.GetFileNameWithoutExtension(image), 1, "audit", [c]);
+        using var stream = Paths.Open(image, false);
+        var c = new Component("main", "app", image, [Path.GetDirectoryName(image)!], [], "inherit", [], []);
+        var p = new Policy(2, id, Path.GetFileNameWithoutExtension(image), 1, "audit", [c]);
         Compiler.Validate(p);
         return p;
     }
@@ -94,9 +148,8 @@ public static class Discovery
         var path = new System.Text.StringBuilder(length);
         if (!QueryFullProcessImageNameW(process, 0, path, ref length)) throw new Win32Exception(Marshal.GetLastWin32Error());
         bool Exited() => WaitForSingleObject(process, 0) != 258;
-        if (!string.Equals(path.ToString(), c.Image, StringComparison.OrdinalIgnoreCase)
-            || !Enroll(p.Id, c.Image).Components[0].Sha256.Equals(c.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Image path or disk hash differs from enrollment.");
+        if (Paths.Match(p, path.ToString())?.Id != c.Id)
+            throw new InvalidOperationException("The process is outside the selected component's directories.");
         var svcs = Scan().Processes.Single(x => x.Pid == pid).Services;
         if (svcs.Any(s => s.Shared) || (c.Kind == "service" ? svcs.Length != 1 || svcs[0].Name != c.ServiceName : svcs.Length != 0))
             throw new InvalidOperationException("Cannot attribute a shared or mismatched service PID.");

@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "id": "sillguard-note",
+  "name": "Sillguard Note",
+  "revision": 1,
+  "mode": "enforce",
+  "components": [
+    {
+      "id": "main",
+      "kind": "app",
+      "image": "C:\\SillguardLab\\Bin\\Note.exe",
+      "roots": [
+        "C:\\SillguardLab\\Bin"
+      ],
+      "executables": [],
+      "children": "inherit",
+      "privileges": [],
+      "rules": [
+        {
+          "kind": "folder",
+          "access": "write",
+          "target": "C:\\SillguardLab\\Data"
+        }
+      ]
+    }
+  ]
+}

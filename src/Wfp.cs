@@ -2,10 +2,11 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using System.Security.AccessControl;
 
 namespace Sillguard;
 
-public record AleFilter(string Component, string PackageSid, string Layer, string Action,
+public record AleFilter(string Component, string Identity, string Layer, string Action,
     string? Peer = null, string? Protocol = null, int? RemotePort = null, int? LocalPort = null);
 
 // Validation uses an uncommitted transaction. This assembly deliberately has no commit import.
@@ -13,7 +14,7 @@ public static unsafe class Wfp
 {
     const string Connect4 = "ALE_AUTH_CONNECT_V4", Connect6 = "ALE_AUTH_CONNECT_V6",
         Accept4 = "ALE_AUTH_RECV_ACCEPT_V4", Accept6 = "ALE_AUTH_RECV_ACCEPT_V6";
-    static readonly Dictionary<string, Guid> Layers = new()
+    internal static readonly Dictionary<string, Guid> Layers = new()
     {
         [Connect4] = new("c38d57d1-05a7-4c33-904f-7fbceee60e82"),
         [Connect6] = new("4a72393b-319f-44bc-84c3-ba54dcb3b6b4"),
@@ -26,10 +27,7 @@ public static unsafe class Wfp
         List<AleFilter> filters = [];
         foreach (var component in policy.Components)
         {
-            var hr = Native.DeriveAppContainerSidFromAppContainerName(Compiler.Profile(policy, component), out var sid);
-            Marshal.ThrowExceptionForHR(hr);
-            string package;
-            try { package = new SecurityIdentifier(sid).Value; } finally { Native.FreeSid(sid); }
+            string package = component.Kind == "service" ? @"NT SERVICE\" + component.ServiceName : Paths.Sid(policy, component);
             foreach (var r in component.Rules.Where(x => x.Kind == "network"))
             {
                 if (r.ExpiresUtc != null) throw new InvalidDataException("Timed network grants need a revocation mechanism.");
@@ -46,9 +44,12 @@ public static unsafe class Wfp
 
     public static object Check(Policy policy)
     {
-        if (policy.Components.Any(c => c.Kind != "app"))
-            throw new InvalidDataException("An SCM service cannot be assumed to use a package SID. Check a single-app draft.");
         var rows = Plan(policy);
+        Preflight(rows);
+        return new { validated = rows.Length, committed = false, policy = policy.Id, revision = policy.Revision };
+    }
+    internal static void Preflight(AleFilter[] rows, Action<nint, Guid, Guid[]>? inspect = null)
+    {
         if (rows.Length > 128) throw new InvalidDataException("Check at most 128 filters per transaction.");
         var session = new Session { Flags = 1, Timeout = 1500 }; // Dynamic
         fixed (char* name = "Sillguard preflight")
@@ -62,24 +63,45 @@ public static unsafe class Wfp
                 {
                     var sub = new Sublayer { Key = Guid.NewGuid(), Name = name, Weight = 0x4000 };
                     Verify(FwpmSubLayerAdd0(engine, &sub, 0), "Stage sublayer");
-                    foreach (var row in rows) Stage(engine, sub.Key, row, name);
+                    var keys = rows.Select(_ => Guid.NewGuid()).ToArray();
+                    for (int i = 0; i < rows.Length; i++) Stage(engine, sub.Key, rows[i], name, keys[i], false);
+                    inspect?.Invoke(engine, sub.Key, keys);
                 }
                 finally { Verify(FwpmTransactionAbort0(engine), "Abort transaction"); }
             }
             finally { Verify(FwpmEngineClose0(engine), "Close filtering engine"); }
         }
-        return new { validated = rows.Length, committed = false, policy = policy.Id, revision = policy.Revision };
     }
-    static void Stage(nint engine, Guid sub, AleFilter row, char* name)
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Blob { public uint Length; public byte* Data; }
+
+    internal static void Stage(nint engine, Guid sub, AleFilter row, char* name, Guid key, bool persistent)
     {
-        var sid = new SecurityIdentifier(row.PackageSid);
-        byte[] bytes = new byte[sid.BinaryLength];
-        sid.GetBinaryForm(bytes, 0);
+        var service = row.Identity.StartsWith(@"NT SERVICE\", StringComparison.OrdinalIgnoreCase) || row.Identity.StartsWith("S-1-5-80-", StringComparison.Ordinal);
+        var sid = row.Identity.StartsWith("S-") ? new SecurityIdentifier(row.Identity) :
+            (SecurityIdentifier)new NTAccount(row.Identity).Translate(typeof(SecurityIdentifier));
+        if (!sid.Value.StartsWith(service ? "S-1-5-80-" : "S-1-15-2-", StringComparison.Ordinal) || (service && sid.Value.Split('-').Length != 9)) throw new InvalidDataException("Unscoped identity.");
+        byte[] bytes;
+        if (service)
+        {
+            // ALE_USER_ID takes a self-relative SD with FWP_ACTRL_MATCH_FILTER, never a package condition.
+            var sd = new RawSecurityDescriptor($"O:SYG:SYD:(A;;0x1;;;{sid.Value})");
+            bytes = new byte[sd.BinaryLength];
+            sd.GetBinaryForm(bytes, 0);
+        }
+        else
+        {
+            bytes = new byte[sid.BinaryLength];
+            sid.GetBinaryForm(bytes, 0);
+        }
         byte[] ip = row.Peer == null ? [] : IPAddress.Parse(row.Peer).GetAddressBytes();
         fixed (byte* identity = bytes, address = ip)
         {
             Condition* conditions = stackalloc Condition[4];
-            conditions[0] = new() { Key = new("71bc78fa-f17c-4997-a602-6abb261f351c"), Type = 13, Value = (nuint)identity };
+            var descriptor = new Blob { Length = (uint)bytes.Length, Data = identity };
+            conditions[0] = service
+                ? new Condition { Key = new("af043a0a-b34d-4f86-979c-c90371af6e66"), Type = 14, Value = (nuint)(&descriptor) }
+                : new Condition { Key = new("71bc78fa-f17c-4997-a602-6abb261f351c"), Type = 13, Value = (nuint)identity };
             bool permit = row.Action == "permit";
             if (permit)
             {
@@ -100,7 +122,8 @@ public static unsafe class Wfp
             }
             var filter = new Filter
             {
-                Key = Guid.NewGuid(),
+                Key = key,
+                Flags = persistent ? 1u : 0u,
                 Name = name,
                 Layer = Layers[row.Layer],
                 Sublayer = sub,
@@ -134,15 +157,17 @@ public static unsafe class Wfp
         [FieldOffset(64)] public ushort Weight;
     }
     [StructLayout(LayoutKind.Explicit, Size = 40)]
-    struct Condition
+    internal struct Condition
     {
         [FieldOffset(0)] public Guid Key;
+        [FieldOffset(16)] public int Match;
         [FieldOffset(24)] public int Type;
         [FieldOffset(32)] public nuint Value;
     }
     [StructLayout(LayoutKind.Explicit, Size = 200)]
-    struct Filter
+    internal struct Filter
     {
+        [FieldOffset(32)] public uint Flags;
         [FieldOffset(0)] public Guid Key;
         [FieldOffset(16)] public char* Name;
         [FieldOffset(64)] public Guid Layer;

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Sillguard application policy v1",
+  "title": "Sillguard application policy v2",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -13,7 +13,7 @@
   ],
   "properties": {
     "schema": {
-      "const": 1
+      "const": 2
     },
     "id": {
       "type": "string",
@@ -32,7 +32,8 @@
     "mode": {
       "enum": [
         "audit",
-        "enforce"
+        "enforce",
+        "disabled"
       ]
     },
     "components": {
@@ -51,6 +52,15 @@
       },
       "minContains": 1,
       "maxContains": 1
+    },
+    "denyExecuteFor": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^S-1-5-21-(?:[0-9]+-){3}[0-9]+$"
+      },
+      "uniqueItems": true,
+      "maxItems": 32
     }
   },
   "$defs": {
@@ -61,8 +71,8 @@
         "id",
         "kind",
         "image",
-        "sha256",
-        "version",
+        "roots",
+        "executables",
         "children",
         "privileges",
         "rules"
@@ -81,14 +91,6 @@
         "image": {
           "type": "string",
           "pattern": "^[A-Za-z]:\\\\.*\\.[eE][xX][eE]$"
-        },
-        "sha256": {
-          "type": "string",
-          "pattern": "^[A-Fa-f0-9]{64}$"
-        },
-        "version": {
-          "type": "string",
-          "minLength": 1
         },
         "children": {
           "enum": [
@@ -115,6 +117,25 @@
         "serviceName": {
           "type": "string",
           "minLength": 1
+        },
+        "roots": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z]:\\\\.+"
+          }
+        },
+        "executables": {
+          "type": "array",
+          "maxItems": 256,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z]:\\\\.*\\.[eE][xX][eE]$"
+          }
         }
       },
       "if": {
@@ -152,7 +173,8 @@
             "registry",
             "process",
             "network",
-            "ipc"
+            "ipc",
+            "folder"
           ]
         },
         "access": {
@@ -290,6 +312,34 @@
             "access": {
               "enum": [
                 "start"
+              ]
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "port"
+                ]
+              },
+              {
+                "required": [
+                  "protocol"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "folder"
+            },
+            "access": {
+              "enum": [
+                "read",
+                "write",
+                "execute"
               ]
             }
           },

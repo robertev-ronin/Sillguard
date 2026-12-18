@@ -1,3 +1,40 @@
+.inline-check {
+  display: inline-block;
+  width: auto;
+  min-height: auto;
+  vertical-align: middle;
+  margin: 0 6px 0 0;
+}
+.identity .scope {
+  margin-left: auto;
+}
+textarea.compact {
+  min-height: 80px;
+  height: 86px;
+}
+#dialog h3 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 740px) {
+  .identity {
+    flex-wrap: wrap;
+  }
+  .identity .scope {
+    margin-left: 0;
+  }
+  .badge.warn {
+    white-space: normal;
+  }
+  nav button {
+    min-width: 0;
+  }
+  nav {
+    flex-wrap: wrap;
+  }
+  nav button[data-tab] {
+    flex: 1 1 25%;
+  }
+}
 :root {
   color-scheme: light;
   --surface: #fff;

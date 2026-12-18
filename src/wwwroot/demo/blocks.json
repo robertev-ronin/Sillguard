@@ -1,0 +1,81 @@
+{
+  "policyId": "atlas",
+  "revision": 3,
+  "minutes": 60,
+  "examined": 42,
+  "truncated": false,
+  "blocks": [
+    {
+      "component": "updater",
+      "eventId": 5157,
+      "operation": "TCP outbound blocked",
+      "target": "203.0.113.15 · 443",
+      "filterId": "80924",
+      "candidate": {
+        "kind": "network",
+        "access": "outbound",
+        "protocol": "tcp",
+        "port": 443,
+        "target": "203.0.113.15"
+      },
+      "attribution": "Registered path",
+      "timeUtc": "2026-12-18T13:56:18Z",
+      "image": "C:\\Program Files\\Atlas\\AtlasUpdater.exe",
+      "recordId": 25477,
+      "processId": 3448
+    },
+    {
+      "component": "main",
+      "eventId": 4656,
+      "operation": "File handle denied · 0x2",
+      "target": "C:\\Users\\Demo\\Documents\\Drafts\\cover.png",
+      "attribution": "Directory match",
+      "timeUtc": "2026-12-18T13:48:18Z",
+      "image": "C:\\Program Files\\Atlas\\Draw.exe",
+      "recordId": 25458,
+      "processId": 6352
+    },
+    {
+      "component": "indexer",
+      "eventId": 5152,
+      "operation": "UDP outbound blocked",
+      "target": "192.0.2.17 · 53",
+      "filterId": "81051",
+      "candidate": {
+        "kind": "network",
+        "access": "outbound",
+        "protocol": "udp",
+        "port": 53,
+        "target": "192.0.2.17"
+      },
+      "attribution": "Registered path",
+      "timeUtc": "2026-12-18T13:40:18Z",
+      "image": "C:\\Program Files\\Atlas\\AtlasIndexer.exe",
+      "recordId": 25439,
+      "processId": 9752
+    },
+    {
+      "component": "main",
+      "eventId": 4656,
+      "operation": "Key handle denied · 0x2",
+      "target": "HKCU\\Software\\Example\\Preferences",
+      "attribution": "Registered path",
+      "timeUtc": "2026-12-18T13:32:18Z",
+      "image": "C:\\Program Files\\Atlas\\Atlas.exe",
+      "recordId": 25420,
+      "processId": 4820
+    },
+    {
+      "component": "updater",
+      "eventId": 5155,
+      "operation": "Inbound listener blocked",
+      "target": "0.0.0.0 · 8080",
+      "filterId": "80550",
+      "attribution": "Registered path",
+      "timeUtc": "2026-12-18T13:24:18Z",
+      "image": "C:\\Program Files\\Atlas\\AtlasUpdater.exe",
+      "recordId": 25401,
+      "processId": 3448
+    }
+  ]
+}

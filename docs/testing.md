@@ -1,53 +1,70 @@
 # Validation and release guide
 
-Use Windows x64 and synthetic data. The only executables under isolation in this test suite are compiled from [Probe.c](../tests/Probe.c) and [Note.c](../samples/Note.c). Never replace the fixture paths with installed applications. The normal scan is read-only.
+The development tests used Windows x64 and purpose-built executables with synthetic data. **No virtual machine was created or used for this release.** No existing application or Windows service was placed under a test policy. No persistent filters were installed. The project name WindowsLab refers to a separate executable. Its live changes require future validation on a disposable VM.
 
-## Reproduce
+## Reproduce the checks
 
-| Command | Requirements and scope |
+Use the .NET 10 SDK. Optional tests require the Visual Studio C++ x64 tools and Windows SDK. Run from the repository root in PowerShell.
+
+| Command | What it does |
 | --- | --- |
-| `.\scripts\verify.ps1` | .NET 10 SDK, builds both C# projects and runs policy checks. Store tests use a temporary directory and run only as administrator. |
-| `.\scripts\verify.ps1 -Lab` | Adds Visual Studio C++ x64 tools and Windows SDK libraries. Creates fresh packages, uses synthetic data and listens only on loopback. |
-| `.\scripts\verify.ps1 -Lab -Wfp` | Adds a temporary WFP transaction on the fixture package. Requires administrator access to the filtering engine. No filters are committed. |
-| `.\scripts\verify.ps1 -Studio` | Requires Node.js, the Playwright package and Edge. Drives a demo-only editor session, regenerates screenshots and renders the ICO and PNG from the SVG. |
+| `.\scripts\verify.ps1` | Builds the CLI, tests and WindowsLab. Checks schema, paths, policy evaluation, event parsing and plans. Elevated runs also exercise temporary policy history. |
+| `.\scripts\verify.ps1 -Lab` | Builds native fixtures. Exercises temporary profiles, directory ACLs, shortcuts, process trees and loopback networking. Use a dedicated test account with administrator rights for the store tests. |
+| `.\scripts\verify.ps1 -Lab -Wfp` | Adds synthetic Windows filter transactions. Requires WFP access. Always aborts. |
+| `.\scripts\verify.ps1 -Studio` | Uses Node.js, Playwright and Edge. Checks the demo-only editor, generates screenshots and renders the icons from SVG. |
 
-For browser tests, install Playwright with `npm install --no-save --package-lock=false playwright@1.61.0` in the checkout, or set `SILLGUARD_PLAYWRIGHT` to a local Playwright module. Run the tests without live inventory in the browser. Never upload logs that include Studio links.
+Combine the options for the full suite. Set `SILLGUARD_PLAYWRIGHT` to a local Playwright module or use `npm install --no-save --package-lock=false playwright@1.61.0`. Never point tests at installed applications. Keep live scan data and Studio session links out of logs.
 
-## Recorded on the development host
+## Verified on Windows x64 build 26300
 
-Windows x64 build 26300, .NET 10.0.13 runtime, .NET SDK 11 release candidate targeting .NET 10. The full test run passed **42 checks** with temporary store and WFP checks enabled. Windows accepted the staged six-filter test and the transaction was discarded. The scanner was exercised separately without saving the inventory. The learning test observed a loopback connection owned by the test runner.
+The full run passed **70 checks**, followed by synthetic WFP readback and browser tests. The development host used the .NET 10 runtime with an SDK 11 release candidate targeting .NET 10. Continuous integration uses the .NET 10 SDK for the default suite.
 
-Note succeeded with its explicit output and returned the expected error without that permission. Probe first ran as a normal fixture and then under the launcher. Both instances targeted synthetic files, a harmless copy of themselves and a disposable local relay. The test requires both the positive control and the restricted result.
+### In-place updates and recovery
 
-| Attempt | Control | AppContainer |
+1. [Note](../samples/Note.c) started at its installed test path and wrote the expected file. A second revision removed write access. A rollback restored it.
+2. A second EXE in the enrolled directory used the same AppContainer SID. An outside entry point was rejected. An exact service path took precedence over the shared desktop folder.
+3. [Tree](../tests/Tree.c) replaced the desktop executable. It copied a child into an approved data directory with execute rights and started it. The replacement, child and grandchild checked the same package SID and could not read a synthetic private file.
+4. Windows created a managed shortcut in a fresh directory. An optional execute denial blocked a direct start by the selected account. Disabling the policy restored the original ACLs and direct execution.
+5. A simulated deployment verification failure restored the earlier folder ACLs and left the revision number unchanged. An interrupted reversal blocked normal operations until the original adapter retried recovery. These checks used a test adapter. No service was modified.
+
+### Matched positive and negative controls
+
+[Probe](../tests/Probe.c) ran twice against the same synthetic resources. The control was unrestricted. The managed run used a policy with child creation disabled.
+
+| Attempt | Control | Managed |
 | --- | --- | --- |
-| Read own image | Succeeded | Succeeded |
-| Write precreated report | Succeeded | Succeeded |
-| Open private file for read | Succeeded | Failed |
-| Open private file for modification | Succeeded | Failed |
-| Open synthetic policy for modification | Succeeded | Failed |
+| Read own executable | Succeeded | Succeeded |
+| Write test report | Succeeded | Succeeded |
+| Read or change synthetic private file | Succeeded | Failed |
+| Modify synthetic policy file | Succeeded | Failed |
 | Start a harmless child | Succeeded | Failed |
-| Connect to the local TCP listener | Succeeded | Failed |
-| Open the relay's local named pipe | Succeeded | Failed |
+| Connect to a loopback TCP listener | Succeeded | Failed |
+| Open a local test relay's named pipe | Succeeded | Failed |
 
-The probe returns a bitmask. Expected values are 383 and 3. The synthetic policy is a lab file. The store separately tests digest mismatch, stale revisions, recorded identity and recovery. These probes establish the observed outcomes for this fixture. They do not identify the precise subsystem responsible for every failure. A blocked local TCP connect may take roughly 20 seconds.
+A failed call alone does not identify the Windows control responsible. Loopback timeouts can take about 20 seconds.
 
-Studio checks cover missing session credentials, wrong origin, absent live routes in demo mode, responsive layouts, both themes, component selection, search, bad rule rejection, approving a suggestion, removing it again, adding a service rule and exporting JSON. Screenshots use a fictional suite and documentation address ranges.
+### Filtering, monitoring and Studio
 
-## VM validation still needed
+Windows accepted six synthetic service filters and six AppContainer filters in aborted transactions. A separate WindowsLab preflight read back eight staged filters, checked typed conditions and discarded them. These results establish that Windows accepted the configuration. They provide no evidence of live packet decisions.
 
-| Experiment | Required evidence |
+Learning observed a fixture TCP connection. Windows block tests parsed synthetic XML covering inbound and outbound failures, audit success exclusion and unrelated paths. They did not read production event logs or configure auditing.
+
+Studio checks cover session credentials, origin checks, absent live routes in demo mode, responsive themes, editing a scope, inspecting Windows blocks, rejecting invalid rules, reviewing suggestions, editing service rules and exporting JSON. The seven screenshots show fictional data.
+
+## Still to validate
+
+| Experiment | Evidence required |
 | --- | --- |
-| Approved outbound connection | A permitted static peer works and neighboring ports and addresses fail in both IP families under active filters |
-| Network lifecycle | Restart the filtering engine, change policy during a connection and reboot. Verify closed failure and recovery. |
-| Service boundary | Dedicated test SCM service, shared-host refusal, authenticated client identity, permitted and denied operations |
-| Indirect access | Explicit tests for proxies, RPC/COM, shared memory, scheduled work, brokers and existing handles |
-| Compatibility | Non-admin sessions, other Windows builds, signed updates, side-by-side DLLs, symlinks, junctions and writable parent paths |
-| Failure recovery | Interrupt launcher and approval writes, restore backups, check ACLs and revalidate policy after reboot |
-| Mandatory launch | Prove an alternate entry point cannot avoid containment under separately deployed application control |
+| [Courier and service settings](../windows-lab/README.md) | Baseline, restricted SID, privileges, read and write behavior, stopped-service checks, rollback and reboot |
+| Persistent WFP | Allowed and denied IPv4 and IPv6 connections, other active policy, service token matching, filter removal, reboot and recovery |
+| Windows failure records | Known failed operations, expected audit categories, path resolution, missing records and filter correlation |
+| Other entry points | Explorer, file associations, installers, brokers, scheduled tasks, explicit handles and separate Windows application control |
+| Compatibility | Standard users, GUI programs, protected descendants, existing ACL exceptions, writable ancestors, reparse points and other Windows builds |
+| Interrupted deployment | Power loss between each step, folder and service drift, pending journals and concurrent changes |
 
-## Package a private preview
+## Private prerelease checklist
 
-Run source checks, then the optional lab checks in a disposable Windows environment. Review the screenshots for sensitive data. Run `.\scripts\package.ps1` to publish the self-contained CLI, static editor, Note fixture, operator documentation and schema into a versioned ZIP with a SHA-256 sidecar. The script refuses to overwrite an existing ZIP. Run `.\scripts\check-package.ps1 -Studio` to verify the checksum, extract to a fresh folder, check documentation links and exercise demo mode in the packaged editor.
-
-For a private prerelease, verify the repository owner and private visibility, push reviewed source, tag the verified commit and upload the ZIP and digest to the private release. Never publish live evidence, credentials, local machine reports or the lab probe as a release executable.
+1. Run the default and optional checks. Keep the live WindowsLab deployment separate. Review every screenshot for machine-specific information.
+2. Run `.\scripts\package.ps1` and `.\scripts\package-windows.ps1`. Each produces a self-contained Windows x64 ZIP and a SHA-256 file. Packaging refuses to replace an existing archive.
+3. Run `.\scripts\check-package.ps1 -Studio` and `.\scripts\check-windows-package.ps1`. Verify documentation links, extraction and demo results. Use only the synthetic preflight for optional WFP readback.
+4. Confirm the private repository owner, push reviewed source and check CI. Tag that commit and publish both ZIPs and checksum files as a private prerelease. Keep logs, machine reports, credentials, Probe and Tree out of release assets.

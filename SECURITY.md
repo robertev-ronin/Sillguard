@@ -1,18 +1,26 @@
 # Security guidance
 
-Sillguard is a containment research prototype. Use disposable data and test executables. Keep valuable data, personal profiles and production services outside the lab.
+Sillguard is an unsigned private preview. Use test executables and synthetic data on a recoverable Windows installation. Keep production services, credentials and valuable data outside the test.
 
-## Trust boundaries
+## Who controls access
 
-- Trust the Windows kernel, administrators, installed Sillguard files, controller account and staging volume. An administrator can replace both policy and tool. A digest confirms the reviewed content and provides no independent signature.
-- Keep the launcher and policy source in an administrator-controlled directory when approving a revision. Use a standard account for Studio, scanning and ordinary test launches. Never elevate Studio to make a scan more complete.
-- The token in the Studio URL grants access to that session's inventory and editing functions. Keep it out of chat, screenshots, shell transcripts and logs. Close the console when finished. An untrusted browser extension or another process running as the controller can compromise the session.
-- The machine policy history is readable by local Users. Never store secrets, credentials, personal file content, sensitive connection strings or keys in policy fields. Protect inventory, CSV, learned endpoints, exported JSON and run results separately.
-- Treat a staged output as hostile data. Never execute, interpret or automatically import it. Runs of one application share its identity and may retain access to earlier granted output files or profile data.
-- A launch does not prevent another launch through Explorer, an installer, the Service Control Manager or an interpreter. The product has no general policy hook, broker, domain proxy or mandatory application control.
-- Existing grants to AppContainers, broad package groups, system facilities, exposed COM/RPC endpoints and network exemptions can change effective access. Low integrity alone does not ensure read isolation. Test each boundary on every target build.
-- The Windows Filtering Platform tool validates an aborted transaction only. Positive network grants, unrestricted IPC, service migration, arbitrary user-file ACL changes and extra privileges are unavailable to the launcher.
+Windows evaluates tokens, security descriptors, job restrictions and network filters. Sillguard prepares their configuration. A policy, a successful plan and a Windows denial are different evidence. Check actual behavior with both positive and negative tests.
+
+- **Entry points.** Only a managed desktop start requests the configured AppContainer. Sillguard leaves existing shortcuts, file associations, scheduled tasks, COM activation and installers untouched. Directory membership does not force all starts through Sillguard. An optional inherited execute denial can also block the same account's managed start. Review explicit permissions and inheritance exceptions separately.
+- **Updates and children.** Treat every file under an executable root as untrusted, including DLLs and future replacements. An ordinary child inherits its parent's context. Work delegated to an external broker or launched with another token can have different rights. A write plus execute grant lets the application run downloaded code. Keep that combination away from trusted applications, administrators and automatic startup locations.
+- **Folder grants.** Windows can already grant access through other identities, package groups, explicit permissions and system facilities. Existing handles can stay open. Check actual file access and inheritance below each root. Write includes deleting child entries. Avoid broad grants and writable parent paths.
+- **Services.** A restricted service SID is distinct from an AppContainer. Restricting service writes does not by itself confine reads to a list of folders. Service accounts and other members of their tokens still matter. Shared service hosts are ineligible.
+- **Network.** The desktop tools never commit WFP filters. The separate WindowsLab program can make persistent changes to Windows services and WFP. Test it only in a disposable VM. Allowed IPs can serve multiple sites. No DNS, hostname, certificate or application protocol check is performed. Other Windows policy can still deny a connection.
+- **Reversal.** Disable or rollback changes configuration. Data, files already changed, running processes, per-user profiles, shortcuts and revision history may remain. Preserve backups. Stop affected test workloads and inspect recorded state before attempting recovery.
+
+## Protect the controller
+
+Use a trusted, administrator-controlled installation for the CLI and deployment configuration. Keep it separate from application directories. Trust Windows, local administrators and the account reviewing changes. A reviewed policy digest protects against approving different JSON. It cannot authenticate the operator or tool.
+
+Keep Studio unelevated. The private loopback link grants access to that editor session. Keep it out of transcripts and screenshots. Close the session when finished. A browser extension or another process acting as the same user can compromise the session.
+
+The machine revision store is readable by local users. Never embed credentials, private keys or file contents. Inventory, Windows events, imported traces and network reports can expose private paths and destinations. Keep them local and remove identifiers before sharing. A recorded denial is a reason to investigate. Never automatically grant its request.
 
 ## Report a problem privately
 
-Contact the private repository owner through an approved private channel. Include the tool version, Windows build, synthetic reproducer and expected versus observed result. Remove machine paths, identifiers, access tokens, dumps and live inventory. If a check fails, stop the test, keep the failure receipt private and use the [recovery procedure](docs/operator.md#recovery).
+Contact the repository owner through a private channel. Include the Sillguard build, Windows build, synthetic reproducer and expected and observed behavior. Omit live inventory, tokens, user identifiers, dumps and production paths. If restoration fails, preserve the journal and consult the [recovery procedure](https://github.com/robertev-ronin/Sillguard/blob/v0.2.0/docs/operator.md#recovery).

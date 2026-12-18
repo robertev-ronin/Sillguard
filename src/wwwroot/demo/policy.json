@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "atlas",
   "name": "Atlas Desktop",
   "revision": 3,
@@ -9,27 +9,30 @@
       "id": "main",
       "kind": "app",
       "image": "C:\\Program Files\\Atlas\\Atlas.exe",
-      "sha256": "C7B34EF1C7B34EF1C7B34EF1C7B34EF1C7B34EF1C7B34EF1C7B34EF1C7B34EF1",
-      "version": "4.8.2",
-      "children": "deny",
+      "roots": [
+        "C:\\Program Files\\Atlas"
+      ],
+      "executables": [
+        "C:\\Program Files\\Atlas\\AtlasExport.exe",
+        "C:\\Program Files\\Atlas\\AtlasRender.exe"
+      ],
+      "children": "inherit",
       "privileges": [],
       "rules": [
         {
-          "kind": "file",
+          "kind": "folder",
           "access": "read",
-          "target": "C:\\Program Files\\Atlas\\settings.json"
+          "target": "C:\\Users\\Demo\\Documents\\Atlas Projects"
         },
         {
-          "kind": "file",
+          "kind": "folder",
           "access": "write",
-          "target": "work:report.txt"
+          "target": "C:\\Users\\Demo\\Documents\\Atlas Projects"
         },
         {
-          "kind": "network",
-          "access": "outbound",
-          "target": "192.0.2.20",
-          "protocol": "tcp",
-          "port": 443
+          "kind": "folder",
+          "access": "read",
+          "target": "C:\\ProgramData\\Atlas\\Assets"
         },
         {
           "kind": "ipc",
@@ -47,33 +50,36 @@
       "id": "indexer",
       "kind": "service",
       "image": "C:\\Program Files\\Atlas\\AtlasIndexer.exe",
-      "sha256": "B227F843B227F843B227F843B227F843B227F843B227F843B227F843B227F843",
-      "version": "4.8.2",
-      "children": "deny",
+      "roots": [
+        "C:\\Program Files\\Atlas"
+      ],
+      "executables": [],
+      "children": "inherit",
       "privileges": [],
-      "serviceName": "AtlasIndexer",
       "rules": [
         {
-          "kind": "file",
+          "kind": "folder",
           "access": "read",
-          "target": "C:\\ProgramData\\Atlas\\Index.db"
+          "target": "C:\\ProgramData\\Atlas\\Index"
         },
         {
           "kind": "ipc",
           "access": "pipe",
           "target": "Atlas.Indexer"
         }
-      ]
+      ],
+      "serviceName": "AtlasIndexer"
     },
     {
       "id": "updater",
       "kind": "service",
       "image": "C:\\Program Files\\Atlas\\AtlasUpdater.exe",
-      "sha256": "A5CA96F0A5CA96F0A5CA96F0A5CA96F0A5CA96F0A5CA96F0A5CA96F0A5CA96F0",
-      "version": "4.8.2",
-      "children": "deny",
+      "roots": [
+        "C:\\Program Files\\Atlas"
+      ],
+      "executables": [],
+      "children": "inherit",
       "privileges": [],
-      "serviceName": "AtlasUpdater",
       "rules": [
         {
           "kind": "network",
@@ -81,8 +87,14 @@
           "protocol": "tcp",
           "port": 443,
           "target": "198.51.100.42"
+        },
+        {
+          "kind": "folder",
+          "access": "write",
+          "target": "C:\\Program Files\\Atlas"
         }
-      ]
+      ],
+      "serviceName": "AtlasUpdater"
     }
   ]
 }

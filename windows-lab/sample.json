@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "sillguard-courier",
+  "name": "Sillguard lab suite",
+  "revision": 1,
+  "mode": "enforce",
+  "components": [
+    {
+      "id": "main",
+      "kind": "app",
+      "image": "C:\\SillguardLab\\Bin\\Note.exe",
+      "roots": [
+        "C:\\SillguardLab\\Bin"
+      ],
+      "executables": [],
+      "children": "inherit",
+      "privileges": [],
+      "rules": [
+        {
+          "kind": "folder",
+          "access": "write",
+          "target": "C:\\SillguardLab\\Data"
+        }
+      ]
+    },
+    {
+      "id": "courier",
+      "kind": "service",
+      "serviceName": "SillguardCourier",
+      "image": "C:\\SillguardLab\\Bin\\Courier.exe",
+      "roots": [
+        "C:\\SillguardLab\\Bin"
+      ],
+      "executables": [],
+      "children": "inherit",
+      "privileges": [],
+      "rules": [
+        {
+          "kind": "network",
+          "access": "outbound",
+          "protocol": "tcp",
+          "target": "192.0.2.20",
+          "port": 42100
+        }
+      ]
+    }
+  ]
+}

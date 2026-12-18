@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="600" viewBox="0 0 1100 600" role="img" aria-labelledby="heading desc">
+<title id="heading">Policy changes and recovery</title><desc id="desc">An approved revision records the prior folder permissions, plus service settings and filter keys in the lab build.</desc><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#4f8078"/></marker></defs>
+<g font-family="Segoe UI,Arial,sans-serif"><rect x="1" y="1" width="1098" height="598" rx="22" fill="#f4f9f8" stroke="#c4ded9"/>
+<text x="35" y="37" font-size="14" font-weight="700" fill="#0c715f" letter-spacing="1.6">SILLGUARD   /   03</text>
+<text x="34" y="78" font-size="30" font-weight="700" fill="#102f2e" >Policy changes and recovery</text>
+<text x="35" y="108" font-size="17" font-weight="400" fill="#4b6572" >An approved revision records the prior folder permissions, plus service settings and filter keys in the lab build.</text>
+<rect x="35" y="144" width="290" height="104" rx="14" fill="#fff" stroke="#cadfdb"/><text x="52" y="174" font-size="19" font-weight="650" fill="#112f33" >1   Review a draft</text><text x="52" y="201" font-size="16" font-weight="400" fill="#4b6572" >Check the role and scope</text><text x="52" y="224" font-size="16" font-weight="400" fill="#4b6572" >Approve the policy digest</text>
+<rect x="404" y="144" width="290" height="104" rx="14" fill="#fff" stroke="#cadfdb"/><text x="421" y="174" font-size="19" font-weight="650" fill="#112f33" >2   Capture current state</text><text x="421" y="201" font-size="16" font-weight="400" fill="#4b6572" >Check for external changes</text><text x="421" y="224" font-size="16" font-weight="400" fill="#4b6572" >Write a recovery journal</text>
+<rect x="773" y="144" width="290" height="104" rx="14" fill="#fff" stroke="#cadfdb"/><text x="790" y="174" font-size="19" font-weight="650" fill="#112f33" >3   Configure Windows</text><text x="790" y="201" font-size="16" font-weight="400" fill="#4b6572" >Change only recorded scopes</text><text x="790" y="224" font-size="16" font-weight="400" fill="#4b6572" >Verify the resulting settings</text>
+<path d="M325 196 H397" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" />
+<path d="M694 196 H766" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" />
+<path d="M918 248 V304" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" />
+<path d="M773 233 H730 V364 H700" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" stroke-dasharray="7 6"/>
+<rect x="773" y="312" width="290" height="104" rx="14" fill="#dcf6ec" stroke="#8ad8bf"/><text x="790" y="342" font-size="19" font-weight="650" fill="#112f33" >Success</text><text x="790" y="369" font-size="16" font-weight="400" fill="#4b6572" >Append the revision</text><text x="790" y="392" font-size="16" font-weight="400" fill="#4b6572" >Remove the journal</text>
+<rect x="404" y="312" width="290" height="104" rx="14" fill="#fff" stroke="#cadfdb"/><text x="421" y="342" font-size="19" font-weight="650" fill="#112f33" >Interrupted or failed</text><text x="421" y="369" font-size="16" font-weight="400" fill="#4b6572" >Revert the partial change</text><text x="421" y="392" font-size="16" font-weight="400" fill="#4b6572" >Keep journal if recovery fails</text>
+<rect x="35" y="312" width="290" height="104" rx="14" fill="#fff" stroke="#cadfdb"/><text x="52" y="342" font-size="19" font-weight="650" fill="#112f33" >Investigate drift</text><text x="52" y="369" font-size="16" font-weight="400" fill="#4b6572" >Resolve permission conflicts</text><text x="52" y="392" font-size="16" font-weight="400" fill="#4b6572" >Run recover and recheck</text>
+<path d="M404 364 H332" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" stroke-dasharray="7 6"/>
+<path d="M918 416 V450 H738 V474" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" />
+<path d="M918 450 H362 V474" fill="none" stroke="#4f8078" stroke-width="2.6" marker-end="url(#a)" />
+<rect x="35" y="481" width="500" height="89" rx="14" fill="#dbf5ea" stroke="#82cbb5"/>
+<rect x="564" y="481" width="499" height="89" rx="14" fill="#dbf5ea" stroke="#82cbb5"/>
+<text x="55" y="514" font-size="20" font-weight="650" fill="#123d38" >Roll back</text>
+<text x="55" y="542" font-size="17" font-weight="400" fill="#4b6572" >Reapply earlier settings as a new revision.</text>
+<text x="584" y="514" font-size="20" font-weight="650" fill="#123d38" >Disable</text>
+<text x="584" y="542" font-size="17" font-weight="400" fill="#4b6572" >Restore the baseline and remove managed filters.</text>
+</g></svg>
