@@ -69,9 +69,9 @@ Studio checks cover session credentials, origin checks, absent live routes in de
 | Compatibility | Standard users, GUI programs, protected descendants, existing ACL exceptions, writable ancestors, reparse points and other Windows builds |
 | Interrupted deployment | Power loss between each step, folder and service drift, pending journals and concurrent changes |
 
-## Private prerelease checklist
+## Prerelease checklist
 
 1. Run the default and optional checks. Keep the live WindowsLab deployment separate. Review every screenshot for machine-specific information.
 2. Run `.\scripts\package.ps1` and `.\scripts\package-windows.ps1`. Each produces a self-contained Windows x64 ZIP and a SHA-256 file. Packaging refuses to replace an existing archive.
 3. Run `.\scripts\check-package.ps1 -Studio` and `.\scripts\check-windows-package.ps1`. Verify documentation links, extraction and demo results. Use only the synthetic preflight for optional WFP readback.
-4. Confirm the private repository owner, push reviewed source and check CI. Tag that commit and publish both ZIPs and checksum files as a private prerelease. Keep logs, machine reports, credentials, Probe and Tree out of release assets.
+4. Confirm the repository owner, push reviewed source and check CI. Tag that commit and publish both ZIPs and checksum files as a prerelease. Keep logs, machine reports, credentials, Probe and Tree out of release assets.

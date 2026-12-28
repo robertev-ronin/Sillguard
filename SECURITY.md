@@ -1,6 +1,6 @@
 # Security guidance
 
-Sillguard is an unsigned private preview. Use test executables and synthetic data on a recoverable Windows installation. Keep production services, credentials and valuable data outside the test.
+Sillguard is an unsigned public preview. Use test executables and synthetic data on a recoverable Windows installation. Keep production services, credentials and valuable data outside the test.
 
 ## Who controls access
 

@@ -1,6 +1,8 @@
 <p align="center"><img src="docs/mark.png" width="84" alt="Sillguard shield"></p>
 <h1 align="center">Sillguard</h1>
-<p align="center"><b>Windows application hardening tools</b> &nbsp; · &nbsp; Private preview 0.3 &nbsp; · &nbsp; Windows x64</p>
+<p align="center"><b>Windows application hardening tools</b> &nbsp; · &nbsp; Public preview 0.3 &nbsp; · &nbsp; Windows x64</p>
+
+**Preview status.** Sillguard is under development. Use a recoverable test environment. Review the [security boundaries](SECURITY.md) and [test results](docs/testing.md) before evaluating the tools.
 
 Give an installed application a stable Windows identity, group its executables and services, and specify the folders and network peers each role needs. Sillguard configures Windows. Windows checks access.
 
@@ -34,7 +36,7 @@ Give an installed application a stable Windows identity, group its executables a
 
 ## Try the editor safely
 
-Download the [private Windows x64 preview](https://github.com/robertev-ronin/Sillguard/releases/tag/v0.3.0). Verify the matching SHA-256 file and extract the entire archive. The builds are unsigned.
+Download the [Windows x64 prerelease](https://github.com/robertev-ronin/Sillguard/releases/tag/v0.3.0). Verify the matching SHA-256 file and extract the entire archive. The builds are unsigned.
 
 1. Open **Start Demo.cmd** from the desktop tools package as a standard user. Atlas Desktop, AtlasIndexer and AtlasUpdater are fictional examples. Demo mode does not register live scan, enrollment, event log or learning routes.
 2. In **Permissions**, choose **Edit scope**. The desktop role has three known EXEs in one directory. The two services have separate roles. Add a folder rule to the desktop role and inspect the other roles.
@@ -91,4 +93,4 @@ Set-Location Sillguard
 .\src\bin\Release\net10.0-windows\win-x64\sillguard.exe studio --demo --open
 ```
 
-The repository and preview are private. No redistribution license has been selected.
+The repository and prereleases are public. No redistribution license has been selected.
